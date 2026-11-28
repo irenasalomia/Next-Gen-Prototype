@@ -15,6 +15,7 @@ CREATE TABLE users (
   name          text,
   is_organiser  boolean NOT NULL DEFAULT false,
   organiser_verified_at timestamptz,          -- set when they redeem a code from EPS
+  onboarded_at  timestamptz,                  -- fans: set once they've picked artists (or skipped)
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
@@ -67,13 +68,19 @@ CREATE TABLE events (
                    CHECK (category IN ('festival', 'concert', 'comedy', 'family', 'other')),
   starts_at        timestamptz NOT NULL,
   status           text NOT NULL DEFAULT 'draft'
-                   CHECK (status IN ('draft', 'on_sale', 'closed')),
+                   CHECK (status IN ('draft', 'announced', 'on_sale', 'closed')),  -- announced: fans can ask to be told when it goes on sale
   currency         text NOT NULL DEFAULT 'EUR' CHECK (currency IN ('EUR', 'RON', 'GBP', 'USD')),
   -- Organiser switches
   allow_transfers  boolean NOT NULL DEFAULT true,
   allow_resale     boolean NOT NULL DEFAULT false,
   dynamic_pricing  boolean NOT NULL DEFAULT false,
   cover_url        text CHECK (cover_url IS NULL OR cover_url LIKE 'https://images.unsplash.com/%'),
+  -- Festival brands: a series groups editions (beach-please, nibiru); logo and colour come from the brand.
+  series           text CHECK (series IS NULL OR series ~ '^[a-z0-9-]{1,40}$'),
+  date_label       text,                       -- shown instead of the date while exact dates are TBA
+  logo_url         text CHECK (logo_url IS NULL OR logo_url ~ '^/brands/[a-z0-9-]+\.(png|svg|webp)$'),
+  brand_color      text CHECK (brand_color IS NULL OR brand_color ~ '^#[0-9A-Fa-f]{6}$'),
+  featured         boolean NOT NULL DEFAULT false,
   created_at       timestamptz NOT NULL DEFAULT now()
 );
 
@@ -85,6 +92,66 @@ CREATE TABLE event_photos (
   data        bytea NOT NULL CHECK (octet_length(data) <= 4 * 1024 * 1024),
   created_at  timestamptz NOT NULL DEFAULT now(),
   UNIQUE (event_id, position)
+);
+
+-- =====================================================================
+-- Personalisation: artists fans follow, likes, on-sale alerts, ratings, profile photos
+-- =====================================================================
+
+CREATE TABLE artists (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name        text NOT NULL UNIQUE,
+  origin      text NOT NULL CHECK (origin IN ('ro', 'intl')),
+  genre       text NOT NULL DEFAULT '',
+  known_for   text NOT NULL DEFAULT '',          -- e.g. "Beach, Please! 2026"
+  series      text[] NOT NULL DEFAULT '{}',       -- festival series they're linked to
+  photo_url   text CHECK (photo_url IS NULL OR photo_url LIKE 'https://%'),  -- official press photo, when licensed
+  position    integer NOT NULL DEFAULT 0
+);
+
+CREATE TABLE user_artists (
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  artist_id  uuid NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, artist_id)
+);
+
+CREATE TABLE user_series (
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  series     text NOT NULL CHECK (series ~ '^[a-z0-9-]{1,40}$'),
+  PRIMARY KEY (user_id, series)
+);
+
+CREATE TABLE event_likes (
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_id   uuid NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, event_id)
+);
+CREATE INDEX event_likes_event ON event_likes (event_id);
+
+-- "Tell me when tickets go on sale". notified_at is set once the email has gone.
+CREATE TABLE event_alerts (
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_id    uuid NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  notified_at timestamptz,
+  PRIMARY KEY (user_id, event_id)
+);
+
+CREATE TABLE event_ratings (
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_id   uuid NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  stars      smallint NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, event_id)
+);
+
+CREATE TABLE user_photos (
+  user_id    uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  mime       text NOT NULL CHECK (mime IN ('image/jpeg', 'image/png', 'image/webp')),
+  data       bytea NOT NULL CHECK (octet_length(data) <= 2 * 1024 * 1024),
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE ticket_types (
@@ -588,3 +655,23 @@ SELECT t.id, t.name, t.capacity, t.reserved,
   LEFT JOIN order_items oi ON oi.ticket_type_id = t.id
   LEFT JOIN orders o ON o.id = oi.order_id
  GROUP BY t.id;
+
+-- =====================================================================
+-- Ratings: only people who had a ticket for an event that has happened (or who were scanned in).
+-- =====================================================================
+CREATE OR REPLACE FUNCTION rate_event(p_user_id uuid, p_event_id uuid, p_stars integer) RETURNS boolean
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF p_stars NOT BETWEEN 1 AND 5 THEN RETURN false; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM tickets tk
+      JOIN ticket_types t ON t.id = tk.ticket_type_id
+      JOIN events e ON e.id = t.event_id
+      JOIN users u ON u.id = p_user_id AND lower(tk.holder_email) = u.email
+     WHERE t.event_id = p_event_id
+       AND (tk.status = 'used' OR (tk.status = 'valid' AND e.starts_at < now()))
+  ) THEN RETURN false; END IF;
+  INSERT INTO event_ratings (user_id, event_id, stars) VALUES (p_user_id, p_event_id, p_stars)
+  ON CONFLICT (user_id, event_id) DO UPDATE SET stars = EXCLUDED.stars, created_at = now();
+  RETURN true;
+END $$;

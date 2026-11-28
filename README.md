@@ -8,16 +8,20 @@ Built with Next.js, PostgreSQL and Stripe (test mode). **To put it online, follo
 ## What's in it
 
 **Fans**
-- Discover events with search and categories; event pages with photos, FAQs and fan resale
+- **For you feed**: festivals by the artists you follow come first ("Because you follow Ian, Azteca and Playboi Carti"), with likes, share, and "notify me when tickets go on sale" for announced events. Beach, Please! 2027 and NIBIRU 2027 are seeded from public announcements
+- New fans pick artists at sign-up (Romanian acts and international artists who played Beach, Please! and NIBIRU)
+- Search and categories under "All events"; event pages with photos, FAQs and fan resale
 - Pick tickets → a 10-minute hold starts → add a name per ticket → send all tickets to yourself or each to its owner → pay on Stripe
 - Sign in with an emailed 6-digit code (no passwords); the same code creates the account
-- Ticket wallet with QR codes; **transfer** a ticket (the old code stops working, the new owner gets one in their name); **resell** it at or below the price paid
+- **My account**: wallet, favourites (artists, saved events, alerts) and history (every event you've been to, when you got in, your rating); profile photo
+- Wallet tickets are small, equal cards; tap one for its **live code**, which changes every 10 seconds, so a screenshot or printout won't get in. **Transfer** a ticket (the old code stops working, the new owner gets one in their name); **resell** it at or below the price paid
 - Free events skip payment
 
 **Organisers** (`/org`)
 - Create an event from one sentence ("Rooftop techno night at Linea, Bucharest, 5 June 2027 22:00. 300 general at 90 lei…"), then check and publish
 - Upload up to 8 photos; choose EUR, RON, GBP or USD
 - Switch transfers, resale and dynamic pricing on or off, per event, any time
+- Announce an event before it goes on sale; putting it on sale emails every fan who asked to be told
 - **Live insights**, refreshed every 5 seconds: revenue, tickets sold and left per category, sales per day, people in checkout, check-ins, resales; show money in any of the four currencies
 - **Build your own charts**: tickets, revenue or orders, split by ticket type, day, weekday, time of day or sales channel; save them to the dashboard
 - Gate scanner on a phone camera (`/gate`), for organisers or staff with the gate password
@@ -42,7 +46,7 @@ Built with Next.js, PostgreSQL and Stripe (test mode). **To put it online, follo
 | Input | Script tags in names, SQL in IDs, unknown currencies | Rejected |
 
 ```bash
-npm run test:unit      # 42 tests: QR, Stripe, validation, rate limits, sessions, sentence parser
+npm run test:unit      # 49 tests: live codes, Stripe, validation, rate limits, sessions, sentence parser
 createdb ticketing_test
 DATABASE_URL=postgres://localhost/ticketing_test npm run test:db   # 52 database tests (wipes that DB)
 ```
@@ -59,7 +63,7 @@ Browser ─> Cloudflare (cache, bot check) ─> Next.js on Vercel ─> PostgreSQ
   (`db/schema.sql`) running as a single transaction with guarded updates. `reserve_tickets` checks and
   takes stock in one `UPDATE … WHERE reserved + qty <= capacity`, so two buyers can never get the last ticket.
 - **Only a verified Stripe webhook can mark an order paid**, never the browser. Card data never touches the app.
-- **Tickets are signed QR codes** (HMAC-SHA256). A transfer or resale voids the old ticket and issues a new one.
+- **Tickets are live codes** that change every 10 seconds (like a bank's code generator): each ticket has its own key, the phone makes the code even without signal, and the gate accepts only a code from the last ~30 seconds. A transfer or resale voids the old ticket and issues a new one with a new key.
 - **Sign-in codes** are stored as keyed hashes, expire in 10 minutes and allow 5 attempts; sessions are
   signed HttpOnly cookies.
 - **Photos** are checked by their bytes, shrunk in the browser, and stored in PostgreSQL (no extra service).

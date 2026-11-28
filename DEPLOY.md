@@ -52,15 +52,18 @@ URL `https://YOUR-APP.vercel.app/api/cron/expire-holds`, every minute, header `A
 
 | Do | Expect |
 | --- | --- |
-| Open the home page | Five sample events; search and categories work |
+| Open the home page | Beach, Please! 2027 with its logo first, then NIBIRU 2027 (announced, "Notify me") and the sample events |
+| Sign up as a new fan | You pick artists; your feed then says why each festival is there |
 | Buy 2 VIP tickets for Seaside Sound, choose "Send to each person" | 10-minute countdown, "who gets what" summary |
 | Pay with `4242 4242 4242 4242`, any future date, any CVC | "You're going!" page; each ticket sent to its email |
 | Pay with `4000 0000 0000 0002` | Stripe says declined; you can retry while the hold lasts |
-| Sign in with the email a ticket went to → My tickets | QR code, Transfer, Resell |
+| Sign in with the email a ticket went to → My account | Equal ticket cards; tap one for a live code that changes every 10 seconds |
 | Transfer to another email, open the link, sign in as them, accept | New ticket in their name; the old QR is refused at the gate |
 | Sign in as `organiser@example.com`, choose "I'm an organiser" | Live insights for the sample events |
 | Create an event from one sentence, add a photo, publish | It appears on the home page straight away |
 | Open `/gate` on your phone, scan a ticket twice | Green VALID, then red ALREADY USED |
+| Scan a screenshot of a code after a minute | Red OLD CODE |
+| As the organiser, set NIBIRU 2027 to On sale | Fans who pressed "Notify me" are emailed (shown in the logs in demo mode) |
 
 ## 9. Load tests (optional, for the demo)
 

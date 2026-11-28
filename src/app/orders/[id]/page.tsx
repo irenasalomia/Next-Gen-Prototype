@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { getOrder, getTickets } from "@/lib/inventory";
 import { makeTicketCode } from "@/lib/qr";
 import { eventDate, money } from "@/lib/format";
-import AutoRefresh from "./AutoRefresh";
+import AutoRefresh from "@/components/AutoRefresh";
 
 export const dynamic = "force-dynamic"; // always live: order status changes
 export const metadata = { robots: { index: false } };

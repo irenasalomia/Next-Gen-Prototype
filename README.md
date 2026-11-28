@@ -2,14 +2,23 @@
 
 A secure ticketing platform that **never oversells, even with thousands of buyers clicking at once**.
 
-Built with Next.js, PostgreSQL and Stripe (test mode). Steps 1 and 2 of 4 are done:
-the core engine and the buyer flow.
+Built with Next.js, PostgreSQL and Stripe (test mode). All four roadmap steps are built:
+core engine, buyer flow, gate and admin, load tests. **To put it online, follow [DEPLOY.md](DEPLOY.md).**
 
 ## What a buyer can do
 
 1. Open an event, choose ticket types and quantities, and enter a name for each ticket
 2. Get a 10-minute hold, then pay on Stripe's hosted checkout page
 3. Land on their order page, which shows one QR ticket per person
+
+## What staff can do
+
+- **Organisers (`/admin`)** see live sales per ticket type: sold, on hold, left, checked in and revenue.
+  They can create events with ticket types, and put events on sale or close sales.
+- **Gate staff (`/gate`)** scan tickets with a phone camera. Green means let them in; red means already
+  used or fake; amber means a ticket for a different event. A code can also be typed in.
+- Staff log in with a password (admin or gate role). Sessions are signed, HttpOnly cookies that
+  expire after 12 hours. Gate staff can't open admin pages.
 
 ## What's proven
 
@@ -21,14 +30,17 @@ the core engine and the buyer flow.
 | Payments | Webhook with edited body, wrong secret, or older than 5 minutes | Rejected |
 | Payments | Payment arrives after the hold expired | Re-reserved if stock is left, otherwise refunded |
 | Gate | One QR code scanned 10 times at once | 1 valid, 9 "already used" |
+| Gate | Ticket scanned at another event's gate | Refused, and the ticket stays unused |
+| Staff | Forged, tampered or expired session; gate role editing itself to admin | Rejected |
+| Staff | Login redirect pointing to another website | Blocked |
 | Gate | Forged, edited or swapped QR codes | Rejected (HMAC-SHA256) |
 | Stock | Unpaid holds pass 10 minutes | Stock returned automatically |
 | Stock | App code tries to push stock over capacity | Database refuses (CHECK constraint) |
 | Input | Script tags in names, SQL in IDs, bad emails, 11+ tickets | Rejected before reaching the database |
 | Abuse | 11th buy attempt from one IP within a minute | Blocked (HTTP 429) |
 
-The rush test takes about 16 seconds, mostly from starting 1,000 `psql` processes. The k6 load tests in step 4
-measure real request latency.
+The rush test takes about 16 seconds, mostly from starting 1,000 `psql` processes. The k6 tests in `load/` measure
+real request latency against the deployed site.
 
 ## How it works
 
@@ -72,7 +84,7 @@ Open http://localhost:3000 and buy tickets with Stripe's test card `4242 4242 42
 ## Tests
 
 ```bash
-npm run test:unit                     # QR, Stripe webhook, validation, rate limiting (26 tests)
+npm run test:unit                     # QR, Stripe, validation, rate limiting, sessions (33 tests)
 createdb ticketing_test
 DATABASE_URL=postgres://localhost/ticketing_test npm run test:db   # concurrency (20 tests; wipes that DB)
 ```
@@ -88,6 +100,11 @@ src/app/orders/[id]/          hold status and QR tickets
 src/app/api/orders/           buy step
 src/app/api/stripe/webhook/   payment confirmation
 src/app/api/cron/expire-holds/  frees unpaid holds (call every minute)
+src/app/admin/                sales dashboard, new event form
+src/app/gate/                 camera QR scanner
+src/app/api/scan/             gate check
+src/app/api/loadtest/         reserve endpoint for k6 (off unless LOAD_TEST_SECRET is set)
+load/                         k6 race + spike tests, setup / check / teardown SQL
 tests/                        unit + concurrency tests
 ```
 
@@ -95,8 +112,8 @@ tests/                        unit + concurrency tests
 
 - [x] 1. Core engine: schema, reserve / expire / confirm / scan, concurrency tests
 - [x] 2. Buyer flow: event page, checkout with holds, Stripe test payments, QR tickets
-- [ ] 3. Gate and admin: scanner page (phone camera), event setup, sales view
-- [ ] 4. Proof: k6 load tests, deploy to Vercel + Supabase (EU) with Cloudflare in front
+- [x] 3. Gate and admin: scanner page (phone camera), event setup, sales view, staff login
+- [x] 4. Proof: k6 load tests, deployment guide (Vercel + Neon EU + Stripe + Turnstile)
 
 ## Known limits (prototype)
 

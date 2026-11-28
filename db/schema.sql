@@ -247,11 +247,18 @@ LANGUAGE sql AS $$
 $$;
 
 -- 4. Scan: valid once, then "already used". Signature is checked in the app first.
-CREATE OR REPLACE FUNCTION use_ticket(p_ticket_id uuid) RETURNS text
+--    With p_event_id set, a ticket for a different event is refused and left unused.
+CREATE OR REPLACE FUNCTION use_ticket(p_ticket_id uuid, p_event_id uuid DEFAULT NULL) RETURNS text
 LANGUAGE plpgsql AS $$
 DECLARE
   v_status text;
 BEGIN
+  IF p_event_id IS NOT NULL AND EXISTS (
+       SELECT 1 FROM tickets tk JOIN ticket_types t ON t.id = tk.ticket_type_id
+        WHERE tk.id = p_ticket_id AND t.event_id <> p_event_id) THEN
+    RETURN 'wrong_event';
+  END IF;
+
   UPDATE tickets SET status = 'used', used_at = now()
    WHERE id = p_ticket_id AND status = 'valid';
   IF FOUND THEN RETURN 'valid'; END IF;

@@ -9,13 +9,14 @@
     "start": "next start",
     "db:setup": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f db/schema.sql -f db/seed.sql",
     "stripe:listen": "stripe listen --forward-to localhost:3000/api/stripe/webhook",
-    "test:unit": "tsx tests/qr.test.ts && tsx tests/stripe.test.ts && tsx tests/validation.test.ts && tsx tests/rate-limit.test.ts",
+    "test:unit": "tsx tests/qr.test.ts && tsx tests/stripe.test.ts && tsx tests/validation.test.ts && tsx tests/rate-limit.test.ts && tsx tests/session.test.ts",
     "test:db": "./tests/db-tests.sh",
     "test": "npm run test:unit && npm run test:db"
   },
   "dependencies": {
     "next": "^15.1.0",
     "pg": "^8.13.0",
+    "jsqr": "^1.4.0",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

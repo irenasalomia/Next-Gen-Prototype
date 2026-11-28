@@ -63,6 +63,11 @@ TICKET=$(q "SELECT id FROM tickets WHERE order_id='$ORDER' LIMIT 1")
 seq 1 10 | xargs -P 10 -I{} psql "$DB" -qtAX -c "SELECT use_ticket('$TICKET')" > /tmp/scan.out
 check "valid scans"        "1" "$(grep -c '^valid$' /tmp/scan.out)"
 check "already-used scans" "9" "$(grep -c '^already_used$' /tmp/scan.out)"
+OTHER=$(q "INSERT INTO events (name, venue, starts_at, status) VALUES ('Other Gig', 'Club', now(), 'on_sale') RETURNING id;")
+TICKET2=$(q "SELECT id FROM tickets WHERE order_id='$ORDER' AND id <> '$TICKET' LIMIT 1")
+check "ticket at the wrong event's gate" "wrong_event" "$(q "SELECT use_ticket('$TICKET2', '$OTHER')")"
+check "...and it stays unused"           "valid"       "$(q "SELECT status FROM tickets WHERE id='$TICKET2'")"
+check "same ticket at the right gate"    "valid"       "$(q "SELECT use_ticket('$TICKET2', '$EVENT')")"
 
 # ---------------------------------------------------------------
 echo; echo "5. Hold expiry returns stock"

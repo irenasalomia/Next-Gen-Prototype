@@ -5,7 +5,11 @@ import { Pool } from "pg";
 const globalForPg = globalThis as unknown as { pgPool?: Pool };
 // Reuse one pool across hot reloads in development.
 export const pool =
-  globalForPg.pgPool ?? new Pool({ connectionString: process.env.DATABASE_URL, max: 10 });
+  globalForPg.pgPool ?? new Pool({
+    connectionString: process.env.DATABASE_URL,
+    // Small per-instance pool: serverless runs many instances; use the provider's pooled URL.
+    max: Number(process.env.PG_POOL_MAX ?? 5),
+  });
 if (process.env.NODE_ENV !== "production") globalForPg.pgPool = pool;
 
 // ---------- Types ----------
@@ -136,8 +140,119 @@ export async function confirmPayment(orderId: string, stripeEventId: string) {
   return rows[0].result as "paid" | "duplicate" | "refund_needed";
 }
 
+export type ScanResult = "valid" | "already_used" | "wrong_event" | "void" | "unknown";
+
 /** Call only after verifyTicketCode() has accepted the QR. */
-export async function useTicket(ticketId: string) {
-  const { rows } = await pool.query("SELECT use_ticket($1) AS result", [ticketId]);
-  return rows[0].result as "valid" | "already_used" | "void" | "unknown";
+export async function useTicket(ticketId: string, eventId?: string) {
+  const { rows } = await pool.query("SELECT use_ticket($1, $2) AS result", [ticketId, eventId ?? null]);
+  return rows[0].result as ScanResult;
+}
+
+export async function getTicketInfo(ticketId: string) {
+  const { rows } = await pool.query(
+    `SELECT tk.holder_name, tk.used_at, t.name AS type_name, e.name AS event_name
+       FROM tickets tk
+       JOIN ticket_types t ON t.id = tk.ticket_type_id
+       JOIN events e ON e.id = t.event_id
+      WHERE tk.id = $1`,
+    [ticketId],
+  );
+  return (rows[0] ?? null) as
+    | { holder_name: string; used_at: Date | null; type_name: string; event_name: string }
+    | null;
+}
+
+// ---------- Admin ----------
+
+export async function listAllEvents() {
+  const { rows } = await pool.query(
+    `SELECT id, name, venue, starts_at, status FROM events ORDER BY starts_at`,
+  );
+  return rows as { id: string; name: string; venue: string; starts_at: Date; status: string }[];
+}
+
+/** One row per ticket type: capacity, sold, held, scanned and revenue. */
+export async function getSalesOverview() {
+  const { rows } = await pool.query(
+    `SELECT e.id AS event_id, e.name AS event_name, e.venue, e.starts_at, e.status,
+            t.id AS type_id, t.name AS type_name, t.price_cents, t.currency, t.capacity,
+            COALESCE(p.sold, 0)::int     AS sold,
+            COALESCE(p.revenue, 0)::bigint AS revenue_cents,
+            COALESCE(h.held, 0)::int     AS held,
+            COALESCE(s.scanned, 0)::int  AS scanned
+       FROM events e
+       LEFT JOIN ticket_types t ON t.event_id = e.id
+       LEFT JOIN LATERAL (
+         SELECT sum(oi.quantity) AS sold, sum(oi.quantity * oi.unit_price_cents) AS revenue
+           FROM order_items oi JOIN orders o ON o.id = oi.order_id
+          WHERE oi.ticket_type_id = t.id AND o.status = 'paid') p ON true
+       LEFT JOIN LATERAL (
+         SELECT sum(oi.quantity) AS held
+           FROM order_items oi JOIN orders o ON o.id = oi.order_id
+          WHERE oi.ticket_type_id = t.id AND o.status = 'pending' AND o.expires_at > now()) h ON true
+       LEFT JOIN LATERAL (
+         SELECT count(*) AS scanned FROM tickets tk
+          WHERE tk.ticket_type_id = t.id AND tk.status = 'used') s ON true
+      ORDER BY e.starts_at, e.id, t.price_cents`,
+  );
+  return rows.map((r) => ({ ...r, revenue_cents: Number(r.revenue_cents) })) as {
+    event_id: string; event_name: string; venue: string; starts_at: Date; status: string;
+    type_id: string | null; type_name: string | null; price_cents: number | null; currency: string | null;
+    capacity: number | null; sold: number; revenue_cents: number; held: number; scanned: number;
+  }[];
+}
+
+export async function getRecentOrders(limit = 15) {
+  const { rows } = await pool.query(
+    `SELECT o.id, o.email, o.status, o.total_cents, o.currency, o.created_at, e.name AS event_name
+       FROM orders o JOIN events e ON e.id = o.event_id
+      ORDER BY o.created_at DESC LIMIT $1`,
+    [limit],
+  );
+  return rows as {
+    id: string; email: string; status: string; total_cents: number; currency: string;
+    created_at: Date; event_name: string;
+  }[];
+}
+
+export type NewEvent = {
+  name: string;
+  venue: string;
+  startsAtLocal: string; // "2027-07-07T16:00", Bucharest time
+  status: "draft" | "on_sale";
+  currency: "EUR" | "RON";
+  ticketTypes: { name: string; priceCents: number; capacity: number; maxPerOrder: number }[];
+};
+
+/** Creates the event and its ticket types together: all or nothing. */
+export async function createEvent(e: NewEvent): Promise<string> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows } = await client.query(
+      `INSERT INTO events (name, venue, starts_at, status)
+       VALUES ($1, $2, $3::timestamp AT TIME ZONE 'Europe/Bucharest', $4) RETURNING id`,
+      [e.name, e.venue, e.startsAtLocal, e.status],
+    );
+    const eventId: string = rows[0].id;
+    for (const t of e.ticketTypes) {
+      await client.query(
+        `INSERT INTO ticket_types (event_id, name, price_cents, currency, capacity, max_per_order)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [eventId, t.name, t.priceCents, e.currency, t.capacity, t.maxPerOrder],
+      );
+    }
+    await client.query("COMMIT");
+    return eventId;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function setEventStatus(eventId: string, status: "draft" | "on_sale" | "closed") {
+  const { rowCount } = await pool.query("UPDATE events SET status = $2 WHERE id = $1", [eventId, status]);
+  return rowCount === 1;
 }

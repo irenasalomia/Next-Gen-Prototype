@@ -66,3 +66,37 @@ button:disabled { opacity: 0.5; cursor: wait; }
 .ticket .qr { background: #fff; border-radius: 8px; padding: 12px; margin: 8px 0; }
 .ticket .qr svg { width: 100%; height: auto; display: block; }
 .ticket.used { opacity: 0.5; }
+
+/* ---------- Staff pages ---------- */
+h2 { font-size: 20px; margin: 28px 0 8px; }
+button.secondary { background: transparent; color: var(--text); border: 1px solid var(--line); width: auto; padding: 10px 14px; margin: 8px 8px 0 0; }
+button.link-button { background: none; color: var(--accent); width: auto; padding: 0; margin: 0; font-weight: 500; text-decoration: underline; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; }
+.checkbox { display: flex; gap: 8px; align-items: center; color: var(--text); }
+.checkbox input { width: auto; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 560px) { .grid3 { grid-template-columns: 1fr; } }
+
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+.stats div { background: #0c0e12; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 13px; color: var(--muted); }
+.stats span { display: block; font-size: 20px; font-weight: 700; color: var(--text); }
+@media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+.table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: 6px 4px; }
+.table td { border-bottom: 1px solid var(--line); padding: 8px 4px; vertical-align: top; }
+.bar { height: 4px; background: var(--line); border-radius: 2px; margin-top: 4px; width: 80px; }
+.bar div { height: 100%; background: var(--accent); border-radius: 2px; }
+
+.badge.status-on_sale, .badge.order-paid { color: var(--accent); border-color: var(--accent); }
+.badge.status-closed, .badge.order-refunded { color: var(--danger); border-color: var(--danger); }
+.badge.order-pending { color: #ffb347; border-color: #ffb347; }
+
+/* ---------- Gate scanner ---------- */
+.scanner-video { width: 100%; border-radius: 8px; background: #000; display: block; }
+.scan-result { text-align: center; font-size: 18px; }
+.scan-result .scan-label { font-size: 26px; font-weight: 800; letter-spacing: 0.02em; }
+.scan-result .scan-name { font-size: 22px; font-weight: 600; margin-top: 6px; }
+.scan-result.ok { background: #0f3d24; border-color: var(--accent); }
+.scan-result.warn { background: #3d300f; border-color: #ffb347; }
+.scan-result.bad { background: #3d1414; border-color: var(--danger); }

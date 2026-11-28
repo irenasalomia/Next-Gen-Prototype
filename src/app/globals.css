@@ -1,0 +1,68 @@
+:root {
+  --bg: #0f1115;
+  --panel: #181b22;
+  --line: #2a2f3a;
+  --text: #f2f3f5;
+  --muted: #9aa1ad;
+  --accent: #33d17a;
+  --danger: #ff6b6b;
+  --radius: 12px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--accent); }
+.container { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+.site-header { border-bottom: 1px solid var(--line); padding: 14px 16px; }
+.brand { font-weight: 700; color: var(--text); text-decoration: none; font-size: 18px; }
+.site-footer { color: var(--muted); font-size: 13px; text-align: center; padding: 24px; }
+h1 { font-size: 28px; margin: 8px 0 4px; }
+.muted { color: var(--muted); }
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin: 12px 0;
+}
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.price { font-weight: 600; }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.badge.low { color: #ffb347; border-color: #ffb347; }
+.badge.out { color: var(--danger); border-color: var(--danger); }
+label { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; }
+input, select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #0c0e12;
+  color: var(--text);
+  font-size: 16px; /* prevents zoom on iOS */
+}
+select { width: auto; }
+button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #062b14;
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: wait; }
+.error { color: var(--danger); margin-top: 12px; }
+.total { font-size: 18px; font-weight: 700; margin-top: 12px; }
+.tickets { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.ticket { text-align: center; }
+.ticket .qr { background: #fff; border-radius: 8px; padding: 12px; margin: 8px 0; }
+.ticket .qr svg { width: 100%; height: auto; display: block; }
+.ticket.used { opacity: 0.5; }

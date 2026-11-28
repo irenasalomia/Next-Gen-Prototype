@@ -40,6 +40,7 @@ CREATE TABLE orders (
   currency           text NOT NULL,
   idempotency_key    text NOT NULL UNIQUE,              -- double-click = same order
   stripe_session_id  text UNIQUE,
+  checkout_url       text,                              -- reused if the buyer retries
   expires_at         timestamptz NOT NULL,
   created_at         timestamptz NOT NULL DEFAULT now(),
   paid_at            timestamptz
@@ -235,6 +236,15 @@ EXCEPTION
     END IF;
     RAISE;
 END $$;
+
+-- 3b. Link a Stripe Checkout session to a still-pending order (first one wins).
+CREATE OR REPLACE FUNCTION attach_checkout(p_order_id uuid, p_session_id text, p_url text)
+RETURNS boolean
+LANGUAGE sql AS $$
+  UPDATE orders SET stripe_session_id = p_session_id, checkout_url = p_url
+   WHERE id = p_order_id AND status = 'pending' AND stripe_session_id IS NULL
+  RETURNING true;
+$$;
 
 -- 4. Scan: valid once, then "already used". Signature is checked in the app first.
 CREATE OR REPLACE FUNCTION use_ticket(p_ticket_id uuid) RETURNS text

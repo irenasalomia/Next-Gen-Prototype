@@ -1,122 +1,85 @@
-# Ticketing prototype
+# EPS ticketing prototype
 
-A secure ticketing platform that **never oversells, even with thousands of buyers clicking at once**.
+A fan-first ticketing platform any organiser can use: named tickets, free transfers, fair resale,
+dynamic pricing, and live insights. It **never oversells, even with thousands of buyers clicking at once**.
 
-Built with Next.js, PostgreSQL and Stripe (test mode). All four roadmap steps are built:
-core engine, buyer flow, gate and admin, load tests. **To put it online, follow [DEPLOY.md](DEPLOY.md).**
+Built with Next.js, PostgreSQL and Stripe (test mode). **To put it online, follow [DEPLOY.md](DEPLOY.md).**
 
-## What a buyer can do
+## What's in it
 
-1. Open an event, choose ticket types and quantities, and enter a name for each ticket
-2. Get a 10-minute hold, then pay on Stripe's hosted checkout page
-3. Land on their order page, which shows one QR ticket per person
+**Fans**
+- Discover events with search and categories; event pages with photos, FAQs and fan resale
+- Pick tickets → a 10-minute hold starts → add a name per ticket → send all tickets to yourself or each to its owner → pay on Stripe
+- Sign in with an emailed 6-digit code (no passwords); the same code creates the account
+- Ticket wallet with QR codes; **transfer** a ticket (the old code stops working, the new owner gets one in their name); **resell** it at or below the price paid
+- Free events skip payment
 
-## What staff can do
+**Organisers** (`/org`)
+- Create an event from one sentence ("Rooftop techno night at Linea, Bucharest, 5 June 2027 22:00. 300 general at 90 lei…"), then check and publish
+- Upload up to 8 photos; choose EUR, RON, GBP or USD
+- Switch transfers, resale and dynamic pricing on or off, per event, any time
+- **Live insights**, refreshed every 5 seconds: revenue, tickets sold and left per category, sales per day, people in checkout, check-ins, resales; show money in any of the four currencies
+- **Build your own charts**: tickets, revenue or orders, split by ticket type, day, weekday, time of day or sales channel; save them to the dashboard
+- Gate scanner on a phone camera (`/gate`), for organisers or staff with the gate password
 
-- **Organisers (`/admin`)** see live sales per ticket type: sold, on hold, left, checked in and revenue.
-  They can create events with ticket types, and put events on sale or close sales.
-- **Gate staff (`/gate`)** scan tickets with a phone camera. Green means let them in; red means already
-  used or fake; amber means a ticket for a different event. A code can also be typed in.
-- Staff log in with a password (admin or gate role). Sessions are signed, HttpOnly cookies that
-  expire after 12 hours. Gate staff can't open admin pages.
-
-## What's proven
+## Proven by tests
 
 | Area | Test | Result |
 | --- | --- | --- |
-| Rush | 1,000 buyers race for 100 tickets, 200 at a time | Exactly 100 orders, 900 clean "sold out" replies |
-| Rush | Same request sent 5 times at once (double-click) | One order, stock taken once |
-| Payments | Stripe webhook delivered twice | Tickets issued once |
-| Payments | Webhook with edited body, wrong secret, or older than 5 minutes | Rejected |
-| Payments | Payment arrives after the hold expired | Re-reserved if stock is left, otherwise refunded |
-| Gate | One QR code scanned 10 times at once | 1 valid, 9 "already used" |
-| Gate | Ticket scanned at another event's gate | Refused, and the ticket stays unused |
-| Staff | Forged, tampered or expired session; gate role editing itself to admin | Rejected |
-| Staff | Login redirect pointing to another website | Blocked |
-| Gate | Forged, edited or swapped QR codes | Rejected (HMAC-SHA256) |
-| Stock | Unpaid holds pass 10 minutes | Stock returned automatically |
-| Stock | App code tries to push stock over capacity | Database refuses (CHECK constraint) |
-| Input | Script tags in names, SQL in IDs, bad emails, 11+ tickets | Rejected before reaching the database |
-| Abuse | 11th buy attempt from one IP within a minute | Blocked (HTTP 429) |
+| Rush | 1,000 buyers race for 100 tickets | Exactly 100 holds, 900 clean "sold out" replies |
+| Rush | Same request 5 times at once | One order, stock taken once |
+| Delivery | Two tickets, two emails | Each ticket issued to its own email |
+| Payments | Webhook delivered twice; forged or old webhook | Tickets issued once; forgeries rejected |
+| Payments | Paid after the hold ended | Re-reserved if stock is left, else refunded |
+| Transfers | Stranger tries to transfer; wrong person accepts; accept twice | All refused |
+| Transfers | Old QR after transfer; new QR | Old refused at the gate, new works |
+| Resale | Price above face value | Refused |
+| Resale | 10 buyers race for one listing | One hold |
+| Resale | Slow buyer pays after the listing was resold | Refunded |
+| Pricing | Dynamic pricing at 0%, 50%, 80% sold | Base, +10%, +20% |
+| Gate | One QR scanned 10 times at once; wrong event | 1 valid, 9 "already used"; refused |
+| Sign-in | Forged, altered or expired sessions; open redirects | Rejected |
+| Input | Script tags in names, SQL in IDs, unknown currencies | Rejected |
 
-The rush test takes about 16 seconds, mostly from starting 1,000 `psql` processes. The k6 tests in `load/` measure
-real request latency against the deployed site.
+```bash
+npm run test:unit      # 42 tests: QR, Stripe, validation, rate limits, sessions, sentence parser
+createdb ticketing_test
+DATABASE_URL=postgres://localhost/ticketing_test npm run test:db   # 52 database tests (wipes that DB)
+```
 
 ## How it works
 
 ```
-Browser ──> Cloudflare (cache, bot check, rate limits) ──> Next.js on Vercel ──> PostgreSQL
-                                                                │
-                                         redirect to pay ──> Stripe Checkout ──> signed webhook ──┘
+Browser ─> Cloudflare (cache, bot check) ─> Next.js on Vercel ─> PostgreSQL (Neon, EU)
+                                                 │
+                              redirect to pay ─> Stripe Checkout ─> signed webhook ─┘
 ```
 
-- **Stock safety lives in the database.** Four PostgreSQL functions (`db/schema.sql`) each run as
-  one transaction. `reserve_tickets` checks and takes stock in a single guarded `UPDATE`, so two buyers
-  can never get the last ticket.
-- **Orders become paid only from a signature-verified Stripe webhook**, never from the browser
-  (`src/app/api/stripe/webhook/route.ts`).
-- **Card data never touches this app.** Stripe hosts the payment page, which keeps PCI scope at SAQ-A.
-- **Every buy request goes through these checks in order:** rate limit → schema validation (Zod) →
-  Cloudflare Turnstile bot check → reserve → checkout (`src/app/api/orders/route.ts`).
-- **Tickets are signed QR codes** (`src/lib/qr.ts`), so they can't be forged. The database accepts each one once.
-- **Strict security headers** on every page: CSP, HSTS, no framing (`next.config.ts`).
-- **Holds vs Stripe's 30-minute minimum.** Stripe sessions must stay open at least 30 minutes, but
-  holds last 10. A late payment is re-reserved if stock remains, otherwise it's refunded automatically.
+- **The rules live in the database.** Every stock change, transfer and resale is one PostgreSQL function
+  (`db/schema.sql`) running as a single transaction with guarded updates. `reserve_tickets` checks and
+  takes stock in one `UPDATE … WHERE reserved + qty <= capacity`, so two buyers can never get the last ticket.
+- **Only a verified Stripe webhook can mark an order paid**, never the browser. Card data never touches the app.
+- **Tickets are signed QR codes** (HMAC-SHA256). A transfer or resale voids the old ticket and issues a new one.
+- **Sign-in codes** are stored as keyed hashes, expire in 10 minutes and allow 5 attempts; sessions are
+  signed HttpOnly cookies.
+- **Photos** are checked by their bytes, shrunk in the browser, and stored in PostgreSQL (no extra service).
 
-## Run it locally
+## What's simulated in this prototype
 
-Needs Node 20+, PostgreSQL 14+, and the [Stripe CLI](https://docs.stripe.com/stripe-cli).
-
-```bash
-npm install
-cp .env.example .env.local            # then fill in the values
-createdb ticketing_dev
-DATABASE_URL=postgres://localhost/ticketing_dev npm run db:setup   # schema + demo festival
-
-stripe login
-npm run stripe:listen                 # copy the whsec_... it prints into STRIPE_WEBHOOK_SECRET
-npm run dev                           # in a second terminal
-```
-
-Open http://localhost:3000 and buy tickets with Stripe's test card `4242 4242 4242 4242`
-(any future expiry date, any CVC).
-
-## Tests
-
-```bash
-npm run test:unit                     # QR, Stripe, validation, rate limiting, sessions (33 tests)
-createdb ticketing_test
-DATABASE_URL=postgres://localhost/ticketing_test npm run test:db   # concurrency (20 tests; wipes that DB)
-```
+- **Event drafting from a sentence** uses pattern rules (`src/lib/draft.ts`); production would use an AI model with the same output.
+- **Email**: without `RESEND_API_KEY`, sign-in codes and transfer links are shown on screen (clearly marked demo mode).
+- **Apple / Google Wallet** buttons explain that passes need developer accounts; tickets can be printed instead.
+- **Currency conversion** on the dashboard uses fixed sample rates; payments always happen in the event's currency.
+- **Resale payouts** to sellers are recorded but not paid out (Stripe Connect would do this).
 
 ## Project layout
 
 ```
-db/schema.sql                 tables, constraints, the four stock functions
-db/seed.sql                   demo festival with three ticket types
-src/lib/                      inventory (DB), stripe, qr, validation, rate-limit, turnstile
-src/app/events/[id]/          event page + buy form
-src/app/orders/[id]/          hold status and QR tickets
-src/app/api/orders/           buy step
-src/app/api/stripe/webhook/   payment confirmation
-src/app/api/cron/expire-holds/  frees unpaid holds (call every minute)
-src/app/admin/                sales dashboard, new event form
-src/app/gate/                 camera QR scanner
-src/app/api/scan/             gate check
-src/app/api/loadtest/         reserve endpoint for k6 (off unless LOAD_TEST_SECRET is set)
-load/                         k6 race + spike tests, setup / check / teardown SQL
-tests/                        unit + concurrency tests
+db/schema.sql               tables, constraints and all business rules
+db/seed.sql                 demo organiser + 5 fictional events
+src/lib/                    db, inventory (fans), org (organisers), stripe, qr, session, auth, draft, mail
+src/app/                    pages: discover, events, checkout, orders, tickets, transfer, login, org, gate
+src/app/api/                orders, payments, transfers, resale, auth, organiser APIs, scan, photos
+load/                       k6 race + spike tests
+tests/                      unit + database tests
 ```
-
-## Roadmap
-
-- [x] 1. Core engine: schema, reserve / expire / confirm / scan, concurrency tests
-- [x] 2. Buyer flow: event page, checkout with holds, Stripe test payments, QR tickets
-- [x] 3. Gate and admin: scanner page (phone camera), event setup, sales view, staff login
-- [x] 4. Proof: k6 load tests, deployment guide (Vercel + Neon EU + Stripe + Turnstile)
-
-## Known limits (prototype)
-
-- Anyone with the order link can see its tickets. The link contains a random 122-bit ID, so it
-  can't be guessed. Production would add login or an emailed magic link.
-- The in-memory rate limiter is per server instance. Production uses Cloudflare rate-limiting rules.

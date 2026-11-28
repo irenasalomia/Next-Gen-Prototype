@@ -1,29 +1,35 @@
+import { redirect } from "next/navigation";
+import { currentUser } from "@/lib/auth";
 import { safeNextPath } from "@/lib/session";
+import LoginForm from "./LoginForm";
+import { Sunset } from "@/components/SiteHeader";
+import Link from "next/link";
 
-export const metadata = { title: "Staff login", robots: { index: false } };
-
-const ERRORS: Record<string, string> = {
-  wrong: "That password isn't right.",
-  slow: "Too many attempts. Wait a minute and try again.",
-};
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Sign in", robots: { index: false } };
 
 export default async function LoginPage({
   searchParams,
-}: {
-  searchParams: Promise<{ next?: string; error?: string }>;
-}) {
-  const { next, error } = await searchParams;
+}: { searchParams: Promise<{ next?: string; role?: string; email?: string }> }) {
+  const { next, role, email } = await searchParams;
+  const asOrganiser = role === "organiser";
+  const dest = safeNextPath(next, asOrganiser ? "/org/insights" : "/tickets");
+  const user = await currentUser();
+  if (user && (!asOrganiser || user.isOrganiser)) redirect(dest);
+
   return (
-    <>
-      <h1>Staff login</h1>
-      <p className="muted">Organisers use the admin password; gate staff use the gate password.</p>
-      <form method="post" action="/api/auth/login" className="card">
-        <input type="hidden" name="next" value={safeNextPath(next, "")} />
-        <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" required autoComplete="current-password" autoFocus />
-        <button type="submit">Log in</button>
-        {error && ERRORS[error] && <p className="error" role="alert">{ERRORS[error]}</p>}
-      </form>
-    </>
+    <div style={{ minHeight: "100vh", display: "flex", flexWrap: "wrap" }}>
+      <section className="hero" style={{ flex: "1 1 420px", minHeight: 320, padding: 40, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+        <Sunset />
+        <Link href="/" className="brand" style={{ position: "relative", color: "var(--accent-ink)" }}>EPS</Link>
+        <div style={{ position: "relative", maxWidth: 440 }}>
+          <h2 className="display" style={{ fontSize: 52, margin: 0 }}>{asOrganiser ? "Sell out. Stay in control." : "Your tickets, all in one place."}</h2>
+          <p style={{ fontWeight: 500 }}>{asOrganiser ? "Create events in minutes and watch every sale live." : "Buy, transfer and keep every ticket safe on any device."}</p>
+        </div>
+      </section>
+      <main style={{ flex: "1 1 420px", display: "flex", alignItems: "center", justifyContent: "center", padding: "48px 24px" }}>
+        <LoginForm next={dest} initialRole={asOrganiser ? "organiser" : "fan"} initialEmail={email ?? ""} />
+      </main>
+    </div>
   );
 }

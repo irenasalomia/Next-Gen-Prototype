@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 
 type Outcome = {
-  result: "valid" | "already_used" | "wrong_event" | "invalid" | "void" | "unknown" | "error";
+  result: "valid" | "already_used" | "wrong_event" | "invalid" | "void" | "transfer_pending" | "listed" | "unknown" | "error";
   holderName?: string;
   ticketType?: string;
   eventName?: string;
@@ -17,7 +17,9 @@ const LOOK: Record<Outcome["result"], { label: string; tone: "ok" | "warn" | "ba
   already_used: { label: "ALREADY USED", tone: "bad" },
   wrong_event: { label: "WRONG EVENT", tone: "warn" },
   invalid: { label: "NOT A VALID TICKET", tone: "bad" },
-  void: { label: "TICKET CANCELLED", tone: "bad" },
+  void: { label: "REPLACED: OLD CODE", tone: "bad" },
+  transfer_pending: { label: "BEING TRANSFERRED", tone: "warn" },
+  listed: { label: "LISTED FOR RESALE", tone: "warn" },
   unknown: { label: "TICKET NOT FOUND", tone: "bad" },
   error: { label: "CHECK FAILED: try again", tone: "warn" },
 };
@@ -46,10 +48,10 @@ export default function Scanner({ events }: { events: { id: string; name: string
         const res = await fetch("/api/scan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code, eventId: eventId || undefined }),
+          body: JSON.stringify({ code, eventId }),
         });
         if (res.status === 401) {
-          window.location.href = "/login?next=/gate";
+          window.location.href = "/gate/login";
           return;
         }
         const data = await res.json();
@@ -115,8 +117,8 @@ export default function Scanner({ events }: { events: { id: string; name: string
     <>
       {events.length > 1 && (
         <div className="card">
-          <label htmlFor="event">Scanning for</label>
-          <select id="event" value={eventId} onChange={(e) => setEventId(e.target.value)} style={{ width: "100%" }}>
+          <label className="field" htmlFor="event">Scanning for</label>
+          <select id="event" className="input" value={eventId} onChange={(e) => setEventId(e.target.value)}>
             {events.map((e) => (
               <option key={e.id} value={e.id}>{e.name}</option>
             ))}
@@ -128,7 +130,7 @@ export default function Scanner({ events }: { events: { id: string; name: string
         <video ref={videoRef} playsInline muted className="scanner-video" hidden={camera !== "on"} />
         <canvas ref={canvasRef} hidden />
         {camera !== "on" && (
-          <button type="button" onClick={startCamera} disabled={camera === "starting"}>
+          <button type="button" className="btn block" onClick={startCamera} disabled={camera === "starting"}>
             {camera === "starting" ? "Starting camera…" : "Start camera"}
           </button>
         )}
@@ -139,8 +141,8 @@ export default function Scanner({ events }: { events: { id: string; name: string
 
       {look && (
         <div className={`card scan-result ${look.tone}`} role="status" aria-live="assertive">
-          <div className="scan-label">{look.label}</div>
-          {outcome?.holderName && <div className="scan-name">{outcome.holderName}</div>}
+          <div className="label">{look.label}</div>
+          {outcome?.holderName && <div className="name">{outcome.holderName}</div>}
           {outcome?.ticketType && <div>{outcome.ticketType}</div>}
           {outcome?.result === "wrong_event" && outcome.eventName && <div>This ticket is for {outcome.eventName}</div>}
           {outcome?.usedAt && (
@@ -160,9 +162,9 @@ export default function Scanner({ events }: { events: { id: string; name: string
           }
         }}
       >
-        <label htmlFor="manual">Or paste a ticket code</label>
-        <input id="manual" value={manual} onChange={(e) => setManual(e.target.value)} autoComplete="off" />
-        <button type="submit">Check ticket</button>
+        <label className="field" htmlFor="manual">Or paste a ticket code</label>
+        <input id="manual" className="input" value={manual} onChange={(e) => setManual(e.target.value)} autoComplete="off" />
+        <button type="submit" className="btn block" style={{ marginTop: 12 }}>Check ticket</button>
       </form>
 
       <p className="muted">Let in on this device: {count}</p>

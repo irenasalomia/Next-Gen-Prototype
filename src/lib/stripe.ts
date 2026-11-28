@@ -31,7 +31,7 @@ export function buildCheckoutParams(args: {
   const now = args.nowSeconds ?? Math.floor(Date.now() / 1000);
   return toForm({
     mode: "payment",
-    customer_email: args.email,
+    customer_email: args.email || undefined,
     client_reference_id: args.orderId,
     metadata: { order_id: args.orderId },
     payment_intent_data: { metadata: { order_id: args.orderId } },

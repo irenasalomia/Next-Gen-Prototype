@@ -1,22 +1,41 @@
-// Next.js helpers on top of session.ts: who is logged in, and guards for pages and APIs.
+// Who is signed in, and guards for pages and API routes.
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE, verifySessionToken, type Role } from "./session";
+import { pool } from "./db";
+import { GATE_COOKIE, USER_COOKIE, verifyToken } from "./session";
 
-export async function currentRole(): Promise<Role | null> {
+export type User = { id: string; email: string; name: string | null; isOrganiser: boolean };
+
+export async function currentUser(): Promise<User | null> {
   const store = await cookies();
-  return verifySessionToken(store.get(SESSION_COOKIE)?.value);
+  const id = verifyToken(store.get(USER_COOKIE)?.value, "u");
+  if (!id) return null;
+  const { rows } = await pool.query("SELECT id, email, name, is_organiser FROM users WHERE id = $1", [id]);
+  const r = rows[0];
+  return r ? { id: r.id, email: r.email, name: r.name, isOrganiser: r.is_organiser } : null;
 }
 
-/** For pages: send anyone without the right role to the login page. */
-export async function requirePageRole(allowed: Role[], returnTo: string): Promise<Role> {
-  const role = await currentRole();
-  if (!role || !allowed.includes(role)) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
-  return role;
+export async function hasGateSession(): Promise<boolean> {
+  const store = await cookies();
+  return verifyToken(store.get(GATE_COOKIE)?.value, "g") === "gate";
 }
 
-/** For API routes: returns the role, or null (caller answers 401). */
-export async function apiRole(allowed: Role[]): Promise<Role | null> {
-  const role = await currentRole();
-  return role && allowed.includes(role) ? role : null;
+/** Pages: send visitors who aren't signed in to the login page. */
+export async function requireUser(returnTo: string): Promise<User> {
+  const user = await currentUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
+  return user;
+}
+
+export async function requireOrganiser(returnTo: string): Promise<User> {
+  const user = await currentUser();
+  if (!user || !user.isOrganiser) redirect(`/login?role=organiser&next=${encodeURIComponent(returnTo)}`);
+  return user;
+}
+
+/** APIs: true if this user organises this event. */
+export async function ownsEvent(user: User | null, eventId: string): Promise<boolean> {
+  if (!user?.isOrganiser) return false;
+  const { rowCount } = await pool.query("SELECT 1 FROM events WHERE id = $1 AND organiser_id = $2", [eventId, user.id]);
+  return rowCount === 1;
 }

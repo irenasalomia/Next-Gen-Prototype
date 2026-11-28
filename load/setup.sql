@@ -7,8 +7,8 @@ INSERT INTO events (id, name, venue, starts_at, status) VALUES
   ('99999999-9999-4999-8999-999999999999', 'Load Test Arena', 'k6', now() + interval '1 year', 'on_sale')
 ON CONFLICT (id) DO UPDATE SET status = 'on_sale';
 
-INSERT INTO ticket_types (id, event_id, name, price_cents, currency, capacity, max_per_order) VALUES
-  ('99999999-9999-4999-8999-999999999901', '99999999-9999-4999-8999-999999999999', 'Race ticket', 100, 'EUR', 100, 1)
+INSERT INTO ticket_types (id, event_id, name, price_cents, capacity, max_per_order) VALUES
+  ('99999999-9999-4999-8999-999999999901', '99999999-9999-4999-8999-999999999999', 'Race ticket', 100, 100, 1)
 ON CONFLICT (id) DO NOTHING;
 
 -- Clear previous runs (tickets are never issued for load-test orders).

@@ -1,42 +1,47 @@
 // Run: npx tsx tests/session.test.ts
 import assert from "node:assert/strict";
-import { createSessionToken, verifySessionToken, roleForPassword, safeNextPath, SESSION_TTL_SECONDS } from "../src/lib/session.ts";
+import { createToken, verifyToken, isGatePassword, safeNextPath, hashLoginCode, USER_TTL_SECONDS } from "../src/lib/session.ts";
 
 const key = "k".repeat(40);
 const now = 1_800_000_000;
 let n = 0;
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log(`  PASS  ${name}`); };
+const uid = "6f1c2c7e-2d7a-4e8f-9d63-0b1f3a5c9e11";
 
-ok("valid admin session accepted", () => {
-  assert.equal(verifySessionToken(createSessionToken("admin", now, key), now + 60, key), "admin");
+ok("valid user session accepted", () => {
+  assert.equal(verifyToken(createToken("u", uid, USER_TTL_SECONDS, now, key), "u", now + 60, key), uid);
 });
 ok("expired session rejected", () => {
-  assert.equal(verifySessionToken(createSessionToken("gate", now, key), now + SESSION_TTL_SECONDS + 1, key), null);
+  assert.equal(verifyToken(createToken("u", uid, USER_TTL_SECONDS, now, key), "u", now + USER_TTL_SECONDS + 1, key), null);
 });
-ok("gate staff can't promote themselves to admin", () => {
-  const [, exp, sig] = createSessionToken("gate", now, key).split(".");
-  assert.equal(verifySessionToken(`admin.${exp}.${sig}`, now, key), null);
+ok("gate token can't be used as a user session", () => {
+  assert.equal(verifyToken(createToken("g", "gate", 3600, now, key), "u", now, key), null);
+});
+ok("swapping in another user id breaks the signature", () => {
+  const [k, , exp, sig] = createToken("u", uid, USER_TTL_SECONDS, now, key).split(".");
+  assert.equal(verifyToken(`${k}.00000000-0000-4000-8000-000000000001.${exp}.${sig}`, "u", now, key), null);
 });
 ok("extended expiry rejected", () => {
-  const [role, , sig] = createSessionToken("admin", now, key).split(".");
-  assert.equal(verifySessionToken(`${role}.${now + 999_999}.${sig}`, now, key), null);
+  const [k, s, , sig] = createToken("u", uid, 60, now, key).split(".");
+  assert.equal(verifyToken(`${k}.${s}.${now + 999_999}.${sig}`, "u", now, key), null);
 });
 ok("token from another secret rejected", () => {
-  assert.equal(verifySessionToken(createSessionToken("admin", now, "x".repeat(40)), now, key), null);
+  assert.equal(verifyToken(createToken("u", uid, 60, now, "x".repeat(40)), "u", now, key), null);
 });
-ok("passwords map to the right role", () => {
-  const env = { ADMIN_PASSWORD: "admin-pass-123456", GATE_PASSWORD: "gate-pass-123456" };
-  assert.equal(roleForPassword("admin-pass-123456", env), "admin");
-  assert.equal(roleForPassword("gate-pass-123456", env), "gate");
-  assert.equal(roleForPassword("guess", env), null);
-  assert.equal(roleForPassword("", { ADMIN_PASSWORD: "" }), null);
-  assert.equal(roleForPassword("short", { ADMIN_PASSWORD: "short" }), null, "passwords under 12 chars never work");
+ok("gate password: right, wrong, too short", () => {
+  assert.equal(isGatePassword("gate-pass-123456", { GATE_PASSWORD: "gate-pass-123456" }), true);
+  assert.equal(isGatePassword("guess", { GATE_PASSWORD: "gate-pass-123456" }), false);
+  assert.equal(isGatePassword("short", { GATE_PASSWORD: "short" }), false);
+});
+ok("login codes are hashed per email", () => {
+  assert.notEqual(hashLoginCode("a@x.ro", "123456", key), hashLoginCode("b@x.ro", "123456", key));
+  assert.equal(hashLoginCode("A@x.ro", "123456", key), hashLoginCode("a@x.ro", "123456", key));
 });
 ok("redirects only to our own pages", () => {
-  assert.equal(safeNextPath("/gate", "/admin"), "/gate");
-  assert.equal(safeNextPath("//evil.com", "/admin"), "/admin");
-  assert.equal(safeNextPath("https://evil.com", "/admin"), "/admin");
-  assert.equal(safeNextPath("/\\evil.com", "/admin"), "/admin");
+  assert.equal(safeNextPath("/tickets", "/"), "/tickets");
+  assert.equal(safeNextPath("//evil.com", "/"), "/");
+  assert.equal(safeNextPath("https://evil.com", "/"), "/");
+  assert.equal(safeNextPath("/\\evil.com", "/"), "/");
 });
 
 console.log(`Session tests: ${n} passed`);

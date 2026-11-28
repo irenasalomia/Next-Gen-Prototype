@@ -25,9 +25,7 @@ export async function POST(req: Request) {
   }
 
   const n = randomUUID();
-  const result = await reserveTickets(LOAD_TEST_EVENT_ID, `loadtest+${n}@example.com`, n, [
-    { ticketTypeId: LOAD_TEST_TYPE_ID, quantity: 1, holderNames: ["Load Test"] },
-  ]);
+  const result = await reserveTickets(LOAD_TEST_EVENT_ID, n, [{ ticketTypeId: LOAD_TEST_TYPE_ID, quantity: 1 }]);
   if (result.ok) return NextResponse.json({ orderId: result.orderId }, { status: 201 });
   return NextResponse.json({ error: result.reason }, { status: result.reason === "SOLD_OUT" ? 409 : 400 });
 }

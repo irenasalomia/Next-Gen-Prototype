@@ -1,35 +1,137 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getEvent } from "@/lib/inventory";
-import { eventDate } from "@/lib/format";
-import BuyForm from "./BuyForm";
+import { isUuid } from "@/lib/db";
+import { money } from "@/lib/money";
+import { eventDate } from "@/lib/dates";
+import SiteHeader, { SiteFooter, Sunset } from "@/components/SiteHeader";
+import TicketPicker from "./TicketPicker";
+import ResaleBuy from "./ResaleBuy";
 
-// Short cache: stock counts are at most 10 seconds old. The buy step always checks live stock.
-export const revalidate = 10;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const dynamic = "force-dynamic";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!UUID.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const event = await getEvent(id);
   if (!event || event.status === "draft") notFound();
+  const [cover, ...gallery] = event.photoIds;
+
+  const faqs: [string, string][] = [
+    [
+      "Can I transfer a ticket?",
+      event.allowTransfers
+        ? "Yes, free, from your ticket wallet. The new owner gets a ticket in their name and your QR code stops working."
+        : "No. The organiser has turned transfers off for this event, so each ticket stays with the person named on it.",
+    ],
+    [
+      "Can I resell a ticket?",
+      event.allowResale
+        ? "Yes, only here and never above the price you paid. Fans buying from you get a fresh ticket in their name."
+        : "Resale isn't available for this event.",
+    ],
+    ["What do I need at the gate?", "The QR code on your phone or a printout. Each code works once."],
+  ];
+  if (event.dynamicPricing) {
+    faqs.push(["Why might the price change?", "Prices step up as each ticket type sells: +10% once half are gone and +20% from 80%. Buying early always costs less."]);
+  }
 
   return (
     <>
-      <h1>{event.name}</h1>
-      <p className="muted">{event.venue} · {eventDate(event.startsAt)}</p>
-      {event.status !== "on_sale" ? (
-        <div className="card">Sales for this event are closed.</div>
-      ) : (
-        <BuyForm
-          eventId={event.id}
-          ticketTypes={event.ticketTypes}
-          turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
-        />
-      )}
-      <p className="muted" style={{ fontSize: 13 }}>
-        Tickets are personal: each one carries the attendee's name and can't be transferred.
-      </p>
+      <SiteHeader current="events" />
+      <section
+        className={`hero ${cover ? "hero-photo" : ""}`}
+        style={cover ? { backgroundImage: `linear-gradient(transparent 40%, rgba(11,11,15,.85)), url(/api/photos/${cover})` } : undefined}
+      >
+        {!cover && <Sunset />}
+        <div className="wrap" style={{ position: "relative", padding: "28px 24px 88px", minHeight: 280, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 32 }}>
+          <Link href="/" className="btn small dark" style={{ alignSelf: "flex-start" }}>← All events</Link>
+          <h1 className="display" style={{ fontSize: "clamp(48px, 8vw, 104px)", margin: 0, color: cover ? "#F5F5F7" : undefined }}>{event.name}</h1>
+        </div>
+      </section>
+
+      <main className="wrap page split">
+        <div className="main">
+          <div className="grid-2">
+            <div className="card">
+              <span className="small muted">WHEN</span>
+              <div style={{ fontWeight: 700, marginTop: 4 }}>{eventDate(event.startsAt)}</div>
+            </div>
+            <div className="card">
+              <span className="small muted">WHERE</span>
+              <div style={{ fontWeight: 700, marginTop: 4 }}>{event.venue}</div>
+              {event.city && <div className="small muted">{event.city}</div>}
+            </div>
+          </div>
+
+          {event.description && (
+            <>
+              <h2 className="display">About</h2>
+              <p className="soft" style={{ fontSize: 17, lineHeight: 1.6, maxWidth: 680, whiteSpace: "pre-line" }}>{event.description}</p>
+            </>
+          )}
+
+          {gallery.length > 0 && (
+            <>
+              <h2 className="display">Photos</h2>
+              <div className="grid-cards" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))" }}>
+                {gallery.map((p, i) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={p} src={`/api/photos/${p}`} alt={`${event.name}, photo ${i + 2}`} loading="lazy" style={{ width: "100%", height: 160, objectFit: "cover", borderRadius: 16 }} />
+                ))}
+              </div>
+            </>
+          )}
+
+          {event.allowResale && (
+            <>
+              <h2 className="display">Fan resale</h2>
+              <p className="muted small">Tickets from fans who can't go. Never above the price they paid; you get a new ticket in your name.</p>
+              {event.listings.length === 0 ? (
+                <p className="muted">No resale tickets right now.</p>
+              ) : (
+                <div className="stack">
+                  {event.listings.map((l) => (
+                    <ResaleBuy key={l.id} listingId={l.id} typeName={l.typeName} price={money(l.priceCents, event.currency)}
+                      below={l.priceCents < l.faceValueCents ? money(l.faceValueCents, event.currency) : null} />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          <h2 className="display">Good to know</h2>
+          <div className="card" style={{ padding: 0 }}>
+            {faqs.map(([q, a]) => (
+              <details key={q} style={{ borderBottom: "1px solid var(--line)", padding: "4px 18px" }}>
+                <summary style={{ minHeight: 50, display: "flex", alignItems: "center", fontWeight: 600, cursor: "pointer" }}>{q}</summary>
+                <p className="soft" style={{ marginTop: 0 }}>{a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+
+        <aside className="side card" aria-label="Tickets" style={{ padding: 24 }}>
+          <h2 className="display" style={{ marginTop: 0 }}>Choose your pass</h2>
+          {event.status === "on_sale" ? (
+            <TicketPicker
+              eventId={event.id}
+              currency={event.currency}
+              dynamicPricing={event.dynamicPricing}
+              types={event.ticketTypes}
+              turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+            />
+          ) : (
+            <p className="muted">Sales for this event are closed.</p>
+          )}
+          <div className="stack small soft" style={{ marginTop: 16, gap: 6 }}>
+            <span>Every ticket carries the fan's name: no scalpers</span>
+            {event.allowTransfers && <span>Free transfers if plans change</span>}
+            {event.allowResale && <span>Fair resale, capped at face value</span>}
+          </div>
+        </aside>
+      </main>
+      <SiteFooter />
     </>
   );
 }

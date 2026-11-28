@@ -1,10 +1,15 @@
-// Staff sessions: signed, expiring tokens in an HttpOnly cookie. No database needed.
-// Token format: "<role>.<expiresAtSeconds>.<signature>"
+// Signed, expiring session tokens in HttpOnly cookies. No session table needed.
+// Token format: "<kind>.<subject>.<expiresAtSeconds>.<signature>"
+//   kind "u": a signed-in user (subject = user id)
+//   kind "g": a gate device unlocked with the gate password (subject = "gate")
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-export type Role = "admin" | "gate";
-export const SESSION_COOKIE = "staff_session";
-export const SESSION_TTL_SECONDS = 12 * 60 * 60; // one shift
+export const USER_COOKIE = "eps_session";
+export const GATE_COOKIE = "eps_gate";
+export const USER_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
+export const GATE_TTL_SECONDS = 12 * 60 * 60;       // one shift
+
+type Kind = "u" | "g";
 
 function secret(): string {
   const s = process.env.SESSION_SECRET;
@@ -14,40 +19,40 @@ function secret(): string {
 
 const sign = (payload: string, key: string) => createHmac("sha256", key).update(payload).digest("base64url");
 
-function safeEqual(a: string, b: string): boolean {
+export function safeEqual(a: string, b: string): boolean {
   // Hash first so different lengths don't leak through timing.
   const ha = createHash("sha256").update(a).digest();
   const hb = createHash("sha256").update(b).digest();
   return timingSafeEqual(ha, hb);
 }
 
-export function createSessionToken(role: Role, nowSec = Math.floor(Date.now() / 1000), key = secret()): string {
-  const payload = `${role}.${nowSec + SESSION_TTL_SECONDS}`;
+export function createToken(kind: Kind, subject: string, ttl: number, nowSec = Math.floor(Date.now() / 1000), key = secret()) {
+  if (subject.includes(".")) throw new Error("Bad subject");
+  const payload = `${kind}.${subject}.${nowSec + ttl}`;
   return `${payload}.${sign(payload, key)}`;
 }
 
-export function verifySessionToken(
+/** Returns the subject if the token is genuine, of the right kind and not expired. */
+export function verifyToken(
   token: string | undefined,
+  kind: Kind,
   nowSec = Math.floor(Date.now() / 1000),
   key = secret(),
-): Role | null {
+): string | null {
   if (!token) return null;
   const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  const [role, exp, sig] = parts;
-  if (role !== "admin" && role !== "gate") return null;
+  if (parts.length !== 4) return null;
+  const [k, subject, exp, sig] = parts;
+  if (k !== kind || !subject) return null;
   if (!/^\d+$/.test(exp) || Number(exp) < nowSec) return null;
-  if (!safeEqual(sig, sign(`${role}.${exp}`, key))) return null;
-  return role;
+  if (!safeEqual(sig, sign(`${k}.${subject}.${exp}`, key))) return null;
+  return subject;
 }
 
-/** Which role (if any) does this password unlock? Passwords come from environment variables. */
-export function roleForPassword(given: string, env: Record<string, string | undefined> = process.env): Role | null {
-  const check = (expected: string | undefined) => !!expected && expected.length >= 12 && safeEqual(given, expected);
-  // Evaluate both so timing doesn't reveal which one matched.
-  const isAdmin = check(env.ADMIN_PASSWORD);
-  const isGate = check(env.GATE_PASSWORD);
-  return isAdmin ? "admin" : isGate ? "gate" : null;
+/** The gate password (12+ characters) from the environment. */
+export function isGatePassword(given: string, env: Record<string, string | undefined> = process.env): boolean {
+  const expected = env.GATE_PASSWORD;
+  return !!expected && expected.length >= 12 && safeEqual(given, expected);
 }
 
 /** Only allow redirects to our own pages (blocks "//evil.com" and "https://..."). */
@@ -55,3 +60,16 @@ export function safeNextPath(next: string | null | undefined, fallback: string):
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return fallback;
   return next;
 }
+
+/** Sign-in codes are stored as a keyed hash, never in plain text. */
+export function hashLoginCode(email: string, code: string, key = secret()): string {
+  return createHmac("sha256", key).update(`login:${email.toLowerCase()}:${code}`).digest("hex");
+}
+
+export const cookieOptions = (maxAge: number) => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const, // lax so links from emails keep you signed in; state changes use POST + JSON
+  path: "/",
+  maxAge,
+});

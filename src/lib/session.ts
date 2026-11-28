@@ -51,17 +51,18 @@ export function verifyToken(
 
 // The signed-in user's id, email, name and role travel inside the signed token, so pages
 // know who you are without a database query. Base64url keeps the token free of dots.
-export type SessionUser = { id: string; email: string; name: string | null; isOrganiser: boolean };
+// verified: an organiser who has redeemed a code from EPS (only they can create events).
+export type SessionUser = { id: string; email: string; name: string | null; isOrganiser: boolean; verified: boolean };
 
 export function encodeUser(u: SessionUser): string {
-  return Buffer.from(JSON.stringify([u.id, u.email, u.name ?? "", u.isOrganiser ? 1 : 0])).toString("base64url");
+  return Buffer.from(JSON.stringify([u.id, u.email, u.name ?? "", u.isOrganiser ? 1 : 0, u.verified ? 1 : 0])).toString("base64url");
 }
 
 export function decodeUser(subject: string): SessionUser | null {
   try {
-    const [id, email, name, org] = JSON.parse(Buffer.from(subject, "base64url").toString("utf8"));
+    const [id, email, name, org, verified] = JSON.parse(Buffer.from(subject, "base64url").toString("utf8"));
     if (typeof id !== "string" || typeof email !== "string") return null;
-    return { id, email, name: name || null, isOrganiser: org === 1 };
+    return { id, email, name: name || null, isOrganiser: org === 1, verified: org === 1 && verified === 1 };
   } catch {
     return null;
   }

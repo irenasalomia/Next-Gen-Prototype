@@ -1,5 +1,5 @@
 // POST /api/auth/verify — checks the code, creates the account if needed, signs in.
-// Two database round trips in total, so sign-in stays fast.
+// New organisers can add their EPS organiser code here; they can also add it later.
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { loginVerifySchema } from "@/lib/validation";
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     }
     const parsed = loginVerifySchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the code." }, { status: 400 });
-    const { email, code, role, name } = parsed.data;
+    const { email, code, role, name, organiserCode } = parsed.data;
 
     // 1) Count the attempt and read the code in one statement: one code, five tries, ten minutes.
     const { rows } = await pool.query(
@@ -29,13 +29,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "That code isn't right, or it has expired. Request a new one." }, { status: 401 });
     }
 
-    // 2) Use up the code and create or load the account, in one statement.
-    //    The account type is set once, at sign-up, and never switches.
+    // 2) Use up the code and create or load the account. The account type never switches.
     const { rows: u } = await pool.query(
       `WITH used AS (DELETE FROM login_codes WHERE email = $1)
        INSERT INTO users (email, name, is_organiser) VALUES ($1, $2, $3)
        ON CONFLICT (email) DO UPDATE SET name = COALESCE(users.name, EXCLUDED.name)
-       RETURNING id, email, name, is_organiser`,
+       RETURNING id, email, name, is_organiser, organiser_verified_at IS NOT NULL AS verified`,
       [email, name || null, role === "organiser"],
     );
     const user = u[0];
@@ -43,8 +42,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "This email is registered for a different kind of account." }, { status: 409 });
     }
 
-    const token = createToken("u", encodeUser({ id: user.id, email: user.email, name: user.name, isOrganiser: user.is_organiser }), USER_TTL_SECONDS);
-    const res = NextResponse.json({ ok: true });
+    // 3) Organisers: redeem their EPS code if they gave one. A wrong code doesn't block sign-in.
+    let verified: boolean = user.verified;
+    let codeProblem = false;
+    if (user.is_organiser && !verified && organiserCode) {
+      const { rows: r } = await pool.query("SELECT redeem_organiser_code($1, $2) AS ok", [user.id, organiserCode]);
+      verified = r[0].ok === true;
+      codeProblem = !verified;
+    }
+
+    const token = createToken("u", encodeUser({ id: user.id, email: user.email, name: user.name, isOrganiser: user.is_organiser, verified }), USER_TTL_SECONDS);
+    const res = NextResponse.json({ ok: true, verified, codeProblem });
     res.cookies.set(USER_COOKIE, token, cookieOptions(USER_TTL_SECONDS));
     return res;
   } catch (err) {

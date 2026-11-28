@@ -1,6 +1,6 @@
 // POST /api/org/charts — save a custom chart to the organiser's dashboard.
 import { NextResponse } from "next/server";
-import { currentUser, ownsEvent } from "@/lib/auth";
+import { isVerifiedOrganiser, currentUser, ownsEvent } from "@/lib/auth";
 import { chartSchema } from "@/lib/validation";
 import { saveChart } from "@/lib/org";
 
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   const user = await currentUser();
-  if (!user?.isOrganiser) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  if (!isVerifiedOrganiser(user)) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const parsed = chartSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Bad chart" }, { status: 400 });
   const c = parsed.data;

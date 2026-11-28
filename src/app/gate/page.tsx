@@ -11,7 +11,7 @@ export const metadata = { title: "Gate scanner", robots: { index: false } };
 // Gate staff unlock a device with the gate password; organisers can scan their own events.
 export default async function GatePage() {
   const [gate, user] = await Promise.all([hasGateSession(), currentUser()]);
-  if (!gate && !user?.isOrganiser) redirect("/gate/login");
+  if (!gate && !(user?.isOrganiser && user.verified)) redirect("/gate/login");
 
   let events: { id: string; name: string }[];
   if (gate) {

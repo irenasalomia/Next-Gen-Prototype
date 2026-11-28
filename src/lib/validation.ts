@@ -63,6 +63,7 @@ export const loginVerifySchema = z.object({
   code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
   role: z.enum(["fan", "organiser"]),
   name: z.string().trim().max(80).optional(),
+  organiserCode: z.string().trim().max(40).optional(),
 });
 
 // Organisers

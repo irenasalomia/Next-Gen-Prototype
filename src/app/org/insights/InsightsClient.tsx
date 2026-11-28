@@ -36,7 +36,7 @@ export default function InsightsClient({ events, selectedId }: { events: Ev[]; s
   const load = useCallback(async () => {
     const q = new URLSearchParams({ event: selectedId, measure: draft.measure, dimension: draft.dimension });
     const res = await fetch(`/api/org/insights?${q}`, { cache: "no-store" });
-    if (res.status === 401) { window.location.href = "/org/login"; return; }
+    if (res.status === 401) { window.location.href = "/login?as=organiser"; return; }
     if (!res.ok) { setError("Couldn't refresh the numbers. Retrying…"); return; }
     const data = await readJson(res);
     setError(null);

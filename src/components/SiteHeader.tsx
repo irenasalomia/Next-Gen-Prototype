@@ -2,7 +2,7 @@ import Link from "next/link";
 import { currentUser } from "@/lib/auth";
 
 // Fans and organisers each see only their own area: a signed-in fan gets "My tickets",
-// a signed-in organiser gets "Dashboard". Nobody is offered a switch between the two.
+// a signed-in organiser gets "Dashboard". "For organisers" shows only to visitors who aren't signed in.
 export default async function SiteHeader({ current }: { current?: "events" | "tickets" }) {
   const user = await currentUser();
   return (
@@ -11,6 +11,7 @@ export default async function SiteHeader({ current }: { current?: "events" | "ti
         <Link href="/" className="brand">EPS</Link>
         <nav aria-label="Main" className="nav">
           <Link href="/" aria-current={current === "events" ? "page" : undefined}>Events</Link>
+          {!user && <Link href="/login?as=organiser">For organisers</Link>}
         </nav>
         {user ? (
           <div className="row" style={{ gap: 8 }}>

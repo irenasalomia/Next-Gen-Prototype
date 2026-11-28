@@ -14,7 +14,7 @@ const body = z.object({ code: z.string().trim().min(1).max(200), eventId: z.stri
 
 export async function POST(req: Request) {
   const [gate, user] = await Promise.all([hasGateSession(), currentUser()]);
-  if (!gate && !user?.isOrganiser) return NextResponse.json({ error: "Please unlock the scanner again." }, { status: 401 });
+  if (!gate && !(user?.isOrganiser && user.verified)) return NextResponse.json({ error: "Please unlock the scanner again." }, { status: 401 });
   if (!rateLimit(`scan:${clientIp(req.headers)}`, 120, 60_000)) {
     return NextResponse.json({ error: "Too many scans. Slow down." }, { status: 429 });
   }

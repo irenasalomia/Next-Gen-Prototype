@@ -27,16 +27,20 @@ export async function requireFan(returnTo: string): Promise<User> {
   return user;
 }
 
-/** Organiser pages: everyone else goes to the organiser sign-in. */
+/** Organiser pages: everyone else goes to the sign-in page. Unverified organisers get in,
+ *  but the pages show the "enter your organiser code" step instead of their tools. */
 export async function requireOrganiser(returnTo: string): Promise<User> {
   const user = await currentUser();
-  if (!user || !user.isOrganiser) redirect(`/org/login?next=${encodeURIComponent(returnTo)}`);
+  if (!user || !user.isOrganiser) redirect(`/login?as=organiser&next=${encodeURIComponent(returnTo)}`);
   return user;
 }
 
+/** APIs that create or manage events: only organisers verified with an EPS code. */
+export const isVerifiedOrganiser = (user: User | null): user is User => !!user?.isOrganiser && user.verified;
+
 /** APIs: true if this user organises this event. */
 export async function ownsEvent(user: User | null, eventId: string): Promise<boolean> {
-  if (!user?.isOrganiser) return false;
+  if (!isVerifiedOrganiser(user)) return false;
   const { rowCount } = await pool.query("SELECT 1 FROM events WHERE id = $1 AND organiser_id = $2", [eventId, user.id]);
   return rowCount === 1;
 }

@@ -7,16 +7,19 @@ import LoginForm from "./LoginForm";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in", robots: { index: false } };
 
-// Fan sign-in only. Organisers have their own page at /org/login.
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; email?: string }> }) {
-  const { next, email } = await searchParams;
-  const dest = safeNextPath(next, "/tickets");
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; email?: string; as?: string }> }) {
+  const { next, email, as } = await searchParams;
   const user = await currentUser();
-  if (user) redirect(user.isOrganiser ? "/org/insights" : dest);
+  if (user) redirect(user.isOrganiser ? "/org/insights" : safeNextPath(next, "/tickets"));
 
+  const organiser = as === "organiser";
+  const fanNext = safeNextPath(next, "/tickets");
   return (
-    <AuthShell title="Your tickets, all in one place." text="Buy, transfer and keep every ticket safe on any device.">
-      <LoginForm role="fan" next={dest.startsWith("/org") ? "/tickets" : dest} initialEmail={email ?? ""} />
+    <AuthShell
+      title={organiser ? "Sell out. Stay in control." : "Your tickets, all in one place."}
+      text={organiser ? "Create events in minutes and watch every sale live." : "Buy, transfer and keep every ticket safe on any device."}
+    >
+      <LoginForm initialRole={organiser ? "organiser" : "fan"} fanNext={fanNext.startsWith("/org") ? "/tickets" : fanNext} initialEmail={email ?? ""} />
     </AuthShell>
   );
 }

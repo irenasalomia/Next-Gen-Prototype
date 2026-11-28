@@ -89,9 +89,9 @@ export default async function Discover({ searchParams }: { searchParams: Promise
         <div className="card dashed row" style={{ marginTop: 48, padding: 28 }}>
           <div className="stack" style={{ gap: 6, maxWidth: 640 }}>
             <strong className="display" style={{ fontSize: 30 }}>Selling tickets?</strong>
-            <span className="soft">Any organiser can create an event in minutes, choose their rules and watch every sale live.</span>
+            <span className="soft">Organisers verified by EPS create an event in minutes, choose their rules and watch every sale live.</span>
           </div>
-          <Link href="/org/login?next=/org/events/new" className="btn ghost">List your event</Link>
+          <Link href="/login?as=organiser" className="btn ghost">List your event</Link>
         </div>
         )}
       </main>

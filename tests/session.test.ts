@@ -45,11 +45,11 @@ ok("redirects only to our own pages", () => {
 });
 
 ok("session carries the user's role; editing it breaks the signature", () => {
-  const fan = { id: uid, email: "ana.pop@example.com", name: "Ana", isOrganiser: false };
+  const fan = { id: uid, email: "ana.pop@example.com", name: "Ana", isOrganiser: false, verified: false };
   const token = createToken("u", encodeUser(fan), USER_TTL_SECONDS, now, key);
   assert.deepEqual(decodeUser(verifyToken(token, "u", now, key)!), fan);
   const [k, , exp, sig] = token.split(".");
-  const promoted = encodeUser({ ...fan, isOrganiser: true });
+  const promoted = encodeUser({ ...fan, isOrganiser: true, verified: true });
   assert.equal(verifyToken(`${k}.${promoted}.${exp}.${sig}`, "u", now, key), null);
 });
 ok("garbage session payload is ignored", () => assert.equal(decodeUser("not-base64-json"), null));

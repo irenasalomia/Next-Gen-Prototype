@@ -1,7 +1,10 @@
 -- Demo data (fictional). Fixed IDs keep links stable.
 -- Demo organiser: sign in at /login as organiser@example.com and pick "I'm an organiser".
-INSERT INTO users (id, email, name, is_organiser) VALUES
-  ('00000000-0000-4000-8000-000000000001', 'organiser@example.com', 'Demo Organiser', true);
+INSERT INTO users (id, email, name, is_organiser, organiser_verified_at) VALUES
+  ('00000000-0000-4000-8000-000000000001', 'organiser@example.com', 'Demo Organiser', true, now());
+
+-- A demo organiser code for reviewers (50 uses). Issue real ones per organiser with max_uses = 1.
+INSERT INTO organiser_codes (code, note, max_uses) VALUES ('EPS-DEMO-2026', 'Demo code for reviewers', 50);
 
 INSERT INTO events (id, organiser_id, name, venue, city, description, category, starts_at, status, currency,
                     allow_transfers, allow_resale, dynamic_pricing) VALUES

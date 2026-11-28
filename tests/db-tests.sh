@@ -149,5 +149,23 @@ check "late payment, stock free" "paid" "$(q "SELECT confirm_payment('$LATE', 'e
 check "details refused after hold ends" "f" "$(q "SELECT set_order_details('$LATE', 'x@t.ro', '[]')")"
 check "database refuses oversell" "blocked" "$(q "UPDATE ticket_types SET reserved = capacity + 1 WHERE id='$TYPE'" >/dev/null 2>&1 && echo allowed || echo blocked)"
 
+# ---------------------------------------------------------------
+echo; echo "Organiser codes from EPS"
+ORG=$(q "INSERT INTO users (email, is_organiser) VALUES ('new-org@example.com', true) RETURNING id;")
+FAN=$(q "INSERT INTO users (email, is_organiser) VALUES ('just-a-fan@example.com', false) RETURNING id;")
+q "INSERT INTO organiser_codes (code, max_uses) VALUES ('EPS-ONE-USE', 1);"
+check "wrong code refused" "f" "$(q "SELECT redeem_organiser_code('$ORG', 'EPS-NOPE');")"
+check "still unverified after wrong code" "f" "$(q "SELECT organiser_verified_at IS NOT NULL FROM users WHERE id='$ORG';")"
+check "code accepted (lowercase, spaces)" "t" "$(q "SELECT redeem_organiser_code('$ORG', '  eps-one-use ');")"
+check "organiser now verified" "t" "$(q "SELECT organiser_verified_at IS NOT NULL FROM users WHERE id='$ORG';")"
+ORG2=$(q "INSERT INTO users (email, is_organiser) VALUES ('second-org@example.com', true) RETURNING id;")
+check "single-use code can't be reused" "f" "$(q "SELECT redeem_organiser_code('$ORG2', 'EPS-ONE-USE');")"
+q "INSERT INTO organiser_codes (code, max_uses) VALUES ('EPS-FAN-TRY', 5);"
+FANTRY=$(psql "$DB" -qtAX -c "SELECT redeem_organiser_code('$FAN', 'EPS-FAN-TRY');" 2>&1 | grep -c NOT_ORGANISER || true)
+check "fan accounts can't redeem" "1" "$FANTRY"
+check "fan attempt didn't use the code" "0" "$(q "SELECT used_count FROM organiser_codes WHERE code='EPS-FAN-TRY';")"
+q "INSERT INTO organiser_codes (code, expires_at) VALUES ('EPS-OLD', now() - interval '1 day');"
+check "expired code refused" "f" "$(q "SELECT redeem_organiser_code('$ORG2', 'EPS-OLD');")"
+
 echo; echo "Result: $pass passed, $fail failed"
 [[ $fail -eq 0 ]]

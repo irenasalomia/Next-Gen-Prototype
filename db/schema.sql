@@ -14,8 +14,35 @@ CREATE TABLE users (
   email         text NOT NULL UNIQUE CHECK (email = lower(email)),
   name          text,
   is_organiser  boolean NOT NULL DEFAULT false,
+  organiser_verified_at timestamptz,          -- set when they redeem a code from EPS
   created_at    timestamptz NOT NULL DEFAULT now()
 );
+
+-- Organiser codes issued by EPS. An organiser can only create events after redeeming one.
+-- Issue a code:  INSERT INTO organiser_codes (code, note, max_uses) VALUES ('EPS-ACME-7Q2K', 'Acme Events', 1);
+CREATE TABLE organiser_codes (
+  code        text PRIMARY KEY CHECK (code = upper(code)),
+  note        text NOT NULL DEFAULT '',
+  max_uses    integer NOT NULL DEFAULT 1 CHECK (max_uses > 0),
+  used_count  integer NOT NULL DEFAULT 0 CHECK (used_count <= max_uses),
+  expires_at  timestamptz,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- Redeems a code for an organiser account in one step. Returns true if it worked.
+CREATE OR REPLACE FUNCTION redeem_organiser_code(p_user_id uuid, p_code text) RETURNS boolean
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM users WHERE id = p_user_id AND is_organiser AND organiser_verified_at IS NOT NULL) THEN
+    RETURN true; -- already verified
+  END IF;
+  UPDATE organiser_codes SET used_count = used_count + 1
+   WHERE code = upper(trim(p_code)) AND used_count < max_uses AND (expires_at IS NULL OR expires_at > now());
+  IF NOT FOUND THEN RETURN false; END IF;
+  UPDATE users SET organiser_verified_at = now() WHERE id = p_user_id AND is_organiser;
+  IF NOT FOUND THEN RAISE EXCEPTION 'NOT_ORGANISER'; END IF; -- undoes the code use
+  RETURN true;
+END $$;
 
 -- One-time sign-in codes (stored hashed, 10 minutes, 5 attempts).
 CREATE TABLE login_codes (

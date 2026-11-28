@@ -1,7 +1,7 @@
 // GET /api/org/insights?event=&measure=&dimension= — live numbers for the organiser dashboard.
 import { NextResponse } from "next/server";
 import { isUuid } from "@/lib/db";
-import { currentUser, ownsEvent } from "@/lib/auth";
+import { isVerifiedOrganiser, currentUser, ownsEvent } from "@/lib/auth";
 import { insightsSummary, breakdown, listCharts, type Measure, type Dimension } from "@/lib/org";
 
 export const runtime = "nodejs";
@@ -12,7 +12,7 @@ const DIMS: Dimension[] = ["type", "day", "weekday", "hour", "channel"];
 
 export async function GET(req: Request) {
   const user = await currentUser();
-  if (!user?.isOrganiser) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  if (!isVerifiedOrganiser(user)) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const url = new URL(req.url);
   const eventId = url.searchParams.get("event");
   const measure = url.searchParams.get("measure") as Measure;

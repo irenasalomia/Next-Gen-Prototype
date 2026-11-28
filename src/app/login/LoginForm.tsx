@@ -5,12 +5,15 @@ import { readJson } from "@/lib/http";
 
 type Role = "fan" | "organiser";
 
-// One form, used by two separate pages: /login (fans) and /org/login (organisers).
-export default function LoginForm({ next, role, initialEmail }: { next: string; role: Role; initialEmail: string }) {
+// One sign-in page. New accounts choose fan or organiser; an email stays that kind of account.
+// Organisers can add the code EPS gave them now, or later from their dashboard.
+export default function LoginForm({ initialRole, fanNext, initialEmail }: { initialRole: Role; fanNext: string; initialEmail: string }) {
+  const [role, setRole] = useState<Role>(initialRole);
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
+  const [orgCode, setOrgCode] = useState("");
   const [demoCode, setDemoCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,26 +45,40 @@ export default function LoginForm({ next, role, initialEmail }: { next: string; 
 
   async function verify(e: React.FormEvent) {
     e.preventDefault();
-    if (await post("/api/auth/verify", { email, code, role, name: name || undefined })) window.location.href = next;
+    const data = await post("/api/auth/verify", { email, code, role, name: name || undefined, organiserCode: orgCode || undefined });
+    if (data) window.location.href = role === "organiser" ? "/org/insights" : fanNext;
   }
 
   return (
     <div style={{ width: "100%", maxWidth: 420 }} className="stack">
       {step === "email" ? (
         <form onSubmit={requestCode} className="stack">
-          <h1 className="display" style={{ fontSize: 40, margin: "8px 0 0" }}>{role === "organiser" ? "Organiser sign in" : "Sign in"}</h1>
-          <p className="muted" style={{ margin: 0 }}>
-            No password to remember. We'll email you a 6-digit code. New here? The same code creates your {role === "organiser" ? "organiser " : ""}account.
+          <h1 className="display" style={{ fontSize: 40, margin: "8px 0 0" }}>Sign in</h1>
+          <div role="radiogroup" aria-label="Account type" className="segmented">
+            <button type="button" role="radio" aria-checked={role === "fan"} onClick={() => setRole("fan")}>I'm going to events</button>
+            <button type="button" role="radio" aria-checked={role === "organiser"} onClick={() => setRole("organiser")}>I'm an organiser</button>
+          </div>
+          <p className="muted small" style={{ margin: 0 }}>
+            No password to remember: we'll email you a 6-digit code. New here? The same code creates your account.
+            {role === "organiser" ? " Organiser accounts use their own email, separate from any fan account." : ""}
           </p>
           <div>
             <label className="field" htmlFor="email">Email</label>
             <input id="email" className="input" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           {role === "organiser" && (
-            <div>
-              <label className="field" htmlFor="org-name">Your name or company (optional)</label>
-              <input id="org-name" className="input" maxLength={80} autoComplete="organization" value={name} onChange={(e) => setName(e.target.value)} />
-            </div>
+            <>
+              <div>
+                <label className="field" htmlFor="org-name">Your name or company (optional)</label>
+                <input id="org-name" className="input" maxLength={80} autoComplete="organization" value={name} onChange={(e) => setName(e.target.value)} />
+              </div>
+              <div>
+                <label className="field" htmlFor="org-code">Organiser code from EPS</label>
+                <input id="org-code" className="input mono" maxLength={40} autoComplete="off" placeholder="EPS-XXXX-XXXX"
+                  value={orgCode} onChange={(e) => setOrgCode(e.target.value.toUpperCase())} />
+                <p className="small muted" style={{ margin: "6px 0 0" }}>Needed to create events. You can also add it later.</p>
+              </div>
+            </>
           )}
           <button type="submit" className="btn block" disabled={busy}>{busy ? "Sending…" : "Email me a code"}</button>
           <p className="small muted" style={{ margin: 0 }}>Coming next: passkeys (Face ID / fingerprint) and Google or Apple sign-in.</p>
@@ -85,6 +102,7 @@ export default function LoginForm({ next, role, initialEmail }: { next: string; 
         </form>
       )}
       {error && <p className="error" role="alert" style={{ margin: 0 }}>{error}</p>}
+      <p className="small muted" style={{ margin: 0 }}>Gate staff: <a href="/gate/login">unlock a scanner</a>.</p>
     </div>
   );
 }

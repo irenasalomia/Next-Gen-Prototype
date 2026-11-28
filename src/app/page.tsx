@@ -2,7 +2,9 @@ import Link from "next/link";
 import { listEvents } from "@/lib/inventory";
 import { money } from "@/lib/money";
 import { dayMonth, eventDate } from "@/lib/dates";
-import SiteHeader, { SiteFooter, Sunset } from "@/components/SiteHeader";
+import SiteHeader, { SiteFooter } from "@/components/SiteHeader";
+import { currentUser } from "@/lib/auth";
+import { coverFor } from "@/lib/photos";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +16,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
   const { q = "", cat = "" } = await searchParams;
   const category = CATEGORIES.some(([id]) => id === cat) ? cat : "";
   const query = q.trim().slice(0, 80);
-  const events = await listEvents({ q: query || undefined, category: category || undefined });
+  const [events, user] = await Promise.all([listEvents({ q: query || undefined, category: category || undefined }), currentUser()]);
   const filtering = !!(query || category);
   const featured = !filtering ? events[0] : undefined;
   const rest = featured ? events.slice(1) : events;
@@ -41,13 +43,12 @@ export default async function Discover({ searchParams }: { searchParams: Promise
         {featured && (
           <Link href={`/events/${featured.id}`} className="event-card" style={{ marginTop: 28, flexDirection: "row", flexWrap: "wrap" }}>
             <div
-              className={`hero ${featured.coverId ? "hero-photo" : ""}`}
-              style={{ flex: "999 1 520px", minHeight: 320, ...(featured.coverId ? { backgroundImage: `url(/api/photos/${featured.coverId})` } : {}) }}
+              className="hero hero-photo"
+              style={{ flex: "999 1 min(520px, 100%)", minHeight: 320, backgroundImage: `url(${coverFor(featured)})` }}
             >
-              {!featured.coverId && <Sunset />}
-              <span className="badge" style={{ position: "absolute", left: 20, top: 20 }}>FEATURED</span>
+              <span className="badge" style={{ position: "absolute", left: 20, top: 20, background: "var(--accent)", color: "var(--accent-ink)" }}>FEATURED</span>
             </div>
-            <div style={{ flex: "1 1 320px", padding: 28, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 20 }}>
+            <div style={{ flex: "1 1 min(320px, 100%)", padding: 28, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 20 }}>
               <div className="stack" style={{ gap: 8 }}>
                 <span className="small muted" style={{ fontWeight: 700, letterSpacing: "0.06em" }}>{featured.category.toUpperCase()}</span>
                 <strong className="display" style={{ fontSize: 40 }}>{featured.name}</strong>
@@ -68,10 +69,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
             const { day, month } = dayMonth(e.startsAt);
             return (
               <Link key={e.id} href={`/events/${e.id}`} className="event-card">
-                <div
-                  className={`tile ${e.coverId ? "photo" : `cat-${e.category}`}`}
-                  style={e.coverId ? { backgroundImage: `url(/api/photos/${e.coverId})` } : undefined}
-                >
+                <div className="tile photo" style={{ backgroundImage: `url(${coverFor(e, 800)})` }}>
                   <span className="day">{day}</span>
                   <span className="mon" style={{ fontWeight: 800, letterSpacing: "0.08em", fontSize: 14 }}>{month}</span>
                 </div>
@@ -87,13 +85,15 @@ export default async function Discover({ searchParams }: { searchParams: Promise
           })}
         </div>
 
+        {!user && (
         <div className="card dashed row" style={{ marginTop: 48, padding: 28 }}>
           <div className="stack" style={{ gap: 6, maxWidth: 640 }}>
             <strong className="display" style={{ fontSize: 30 }}>Selling tickets?</strong>
             <span className="soft">Any organiser can create an event in minutes, choose their rules and watch every sale live.</span>
           </div>
-          <Link href="/login?role=organiser&next=/org/events/new" className="btn ghost">List your event</Link>
+          <Link href="/org/login?next=/org/events/new" className="btn ghost">List your event</Link>
         </div>
+        )}
       </main>
       <SiteFooter />
     </>

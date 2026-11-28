@@ -1,5 +1,6 @@
 "use client";
 
+import { readJson } from "@/lib/http";
 import { useState } from "react";
 
 export default function AcceptButton({ token }: { token: string }) {
@@ -10,7 +11,7 @@ export default function AcceptButton({ token }: { token: string }) {
     setBusy(true);
     setError(null);
     const res = await fetch(`/api/transfers/${token}/accept`, { method: "POST" });
-    const data = await res.json().catch(() => ({}));
+    const data = await readJson(res);
     if (res.ok) window.location.href = "/tickets";
     else {
       setError(data.error ?? "Couldn't accept the ticket.");

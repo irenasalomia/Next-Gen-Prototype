@@ -3,6 +3,8 @@ import { getOrder, getOrderItems, attachCheckout, confirmPayment, type OrderView
 import { createCheckoutSession, type LineItem } from "./stripe";
 import { sendTicketEmails } from "./notify";
 
+export class PaymentSetupError extends Error {}
+
 export async function startPayment(order: OrderView, baseUrl: string): Promise<string> {
   if (order.checkoutUrl) return order.checkoutUrl; // a retry: same Stripe page
 
@@ -12,6 +14,9 @@ export async function startPayment(order: OrderView, baseUrl: string): Promise<s
     return `/orders/${order.id}`;
   }
 
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new PaymentSetupError("Payments aren't switched on yet: the site owner needs to add the Stripe test key.");
+  }
   let items: LineItem[];
   if (order.kind === "resale") {
     items = [{ name: `${order.eventName} · resale ticket for ${order.holderName}`, unitAmountCents: order.totalCents, currency: order.currency, quantity: 1 }];

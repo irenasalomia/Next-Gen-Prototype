@@ -6,7 +6,7 @@ import { pool } from "./db";
 
 export type EventCard = {
   id: string; name: string; venue: string; city: string; category: string;
-  startsAt: Date; currency: string; fromCents: number | null; coverId: string | null;
+  startsAt: Date; currency: string; fromCents: number | null; coverId: string | null; coverUrl: string | null;
 };
 
 export async function listEvents(opts: { q?: string; category?: string } = {}): Promise<EventCard[]> {
@@ -18,7 +18,7 @@ export async function listEvents(opts: { q?: string; category?: string } = {}): 
     where += ` AND (e.name ILIKE $${params.length} OR e.venue ILIKE $${params.length} OR e.city ILIKE $${params.length})`;
   }
   const { rows } = await pool.query(
-    `SELECT e.id, e.name, e.venue, e.city, e.category, e.starts_at, e.currency,
+    `SELECT e.id, e.name, e.venue, e.city, e.category, e.starts_at, e.currency, e.cover_url,
             (SELECT min(current_price(t.price_cents, t.reserved, t.capacity, e.dynamic_pricing))
                FROM ticket_types t WHERE t.event_id = e.id AND t.reserved < t.capacity) AS from_cents,
             (SELECT p.id FROM event_photos p WHERE p.event_id = e.id ORDER BY p.position LIMIT 1) AS cover_id
@@ -27,7 +27,7 @@ export async function listEvents(opts: { q?: string; category?: string } = {}): 
   );
   return rows.map((r) => ({
     id: r.id, name: r.name, venue: r.venue, city: r.city, category: r.category, startsAt: r.starts_at,
-    currency: r.currency, fromCents: r.from_cents, coverId: r.cover_id,
+    currency: r.currency, fromCents: r.from_cents, coverId: r.cover_id, coverUrl: r.cover_url,
   }));
 }
 
@@ -37,7 +37,7 @@ export type EventDetail = {
   id: string; name: string; venue: string; city: string; description: string; category: string;
   startsAt: Date; status: string; currency: string;
   allowTransfers: boolean; allowResale: boolean; dynamicPricing: boolean;
-  photoIds: string[];
+  photoIds: string[]; coverUrl: string | null;
   ticketTypes: { id: string; name: string; priceCents: number; basePriceCents: number; remaining: number;
                  capacity: number; reserved: number; maxPerOrder: number }[];
   listings: { id: string; typeName: string; priceCents: number; faceValueCents: number }[];
@@ -66,7 +66,7 @@ export async function getEvent(eventId: string): Promise<EventDetail | null> {
     id: e.id, name: e.name, venue: e.venue, city: e.city, description: e.description, category: e.category,
     startsAt: e.starts_at, status: e.status, currency: e.currency,
     allowTransfers: e.allow_transfers, allowResale: e.allow_resale, dynamicPricing: e.dynamic_pricing,
-    photoIds: photos.rows.map((p) => p.id),
+    photoIds: photos.rows.map((p) => p.id), coverUrl: e.cover_url,
     ticketTypes: types.rows.map((t) => ({
       id: t.id, name: t.name, priceCents: t.price_now, basePriceCents: t.price_cents,
       remaining: t.capacity - t.reserved, capacity: t.capacity, reserved: t.reserved, maxPerOrder: t.max_per_order,

@@ -4,7 +4,8 @@ import { getEvent } from "@/lib/inventory";
 import { isUuid } from "@/lib/db";
 import { money } from "@/lib/money";
 import { eventDate } from "@/lib/dates";
-import SiteHeader, { SiteFooter, Sunset } from "@/components/SiteHeader";
+import SiteHeader, { SiteFooter } from "@/components/SiteHeader";
+import { coverFor } from "@/lib/photos";
 import TicketPicker from "./TicketPicker";
 import ResaleBuy from "./ResaleBuy";
 
@@ -16,6 +17,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const event = await getEvent(id);
   if (!event || event.status === "draft") notFound();
   const [cover, ...gallery] = event.photoIds;
+  const heroImage = coverFor({ coverId: cover, coverUrl: event.coverUrl, category: event.category });
 
   const faqs: [string, string][] = [
     [
@@ -39,14 +41,13 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   return (
     <>
       <SiteHeader current="events" />
-      <section
-        className={`hero ${cover ? "hero-photo" : ""}`}
-        style={cover ? { backgroundImage: `linear-gradient(transparent 40%, rgba(11,11,15,.85)), url(/api/photos/${cover})` } : undefined}
-      >
-        {!cover && <Sunset />}
-        <div className="wrap" style={{ position: "relative", padding: "28px 24px 88px", minHeight: 280, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 32 }}>
+      <section className="hero hero-photo" style={{ backgroundImage: `url(${heroImage})` }}>
+        <div className="wrap" style={{ paddingTop: 24, paddingBottom: 40, minHeight: "clamp(260px, 42vh, 460px)", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 32 }}>
           <Link href="/" className="btn small dark" style={{ alignSelf: "flex-start" }}>← All events</Link>
-          <h1 className="display" style={{ fontSize: "clamp(48px, 8vw, 104px)", margin: 0, color: cover ? "#F5F5F7" : undefined }}>{event.name}</h1>
+          <div className="stack" style={{ gap: 8 }}>
+            <span className="badge" style={{ alignSelf: "flex-start", background: "var(--accent)", color: "var(--accent-ink)" }}>{event.category.toUpperCase()}</span>
+            <h1 className="display" style={{ fontSize: "clamp(40px, 7vw, 96px)", margin: 0, maxWidth: 1000 }}>{event.name}</h1>
+          </div>
         </div>
       </section>
 

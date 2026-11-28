@@ -1,6 +1,6 @@
 import Link from "next/link";
 import QRCode from "qrcode";
-import { requireUser } from "@/lib/auth";
+import { requireFan } from "@/lib/auth";
 import { walletTickets } from "@/lib/inventory";
 import { makeTicketCode } from "@/lib/qr";
 import { money } from "@/lib/money";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "My tickets", robots: { index: false } };
 
 export default async function TicketsPage() {
-  const user = await requireUser("/tickets");
+  const user = await requireFan("/tickets");
   const secret = process.env.QR_SECRET;
   if (!secret) throw new Error("QR_SECRET is not set");
   const tickets = await walletTickets(user.email);

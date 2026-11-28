@@ -1,5 +1,6 @@
 "use client";
 
+import { readJson } from "@/lib/http";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -26,7 +27,7 @@ export default function TicketActions(p: Props) {
     setError(null);
     try {
       const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-      const data = await res.json().catch(() => ({}));
+      const data = await readJson(res);
       if (!res.ok) throw new Error(data.error ?? "That didn't work. Please try again.");
       if (data.demoLink) setDemoLink(data.demoLink);
       setPanel("none");

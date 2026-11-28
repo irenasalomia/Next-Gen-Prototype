@@ -1,5 +1,6 @@
 "use client";
 
+import { readJson } from "@/lib/http";
 import { useState } from "react";
 import { CURRENCIES, money, type Currency } from "@/lib/money";
 
@@ -42,7 +43,7 @@ export default function CreateEventForm() {
     setError(null);
     try {
       const res = await fetch("/api/org/draft", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sentence }) });
-      const d = await res.json();
+      const d = await readJson(res);
       if (!res.ok) throw new Error(d.error);
       setName(d.name); setVenue(d.venue); setCity(d.city); setCategory(d.category);
       setStartsAt(d.startsAtLocal); setDescription(d.description); setCurrency(d.currency);
@@ -76,7 +77,7 @@ export default function CreateEventForm() {
           dynamicPricing: rules.dynamicPricing, maxPerOrder: rules.limit ? 6 : 10, ticketTypes: validTypes,
         }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) throw new Error(data.error ?? "Couldn't create the event.");
       for (let i = 0; i < photos.length; i++) {
         setBusy(`Uploading photo ${i + 1} of ${photos.length}…`);
@@ -166,7 +167,7 @@ export default function CreateEventForm() {
             </div>
             <input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only"
               onChange={(e) => {
-                const files = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"));
+                const files: File[] = Array.from((e.target as HTMLInputElement).files ?? []).filter((f: File) => f.type.startsWith("image/"));
                 setPhotos((ps) => [...ps, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 8));
                 e.target.value = "";
               }} />

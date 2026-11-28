@@ -49,6 +49,24 @@ export function verifyToken(
   return subject;
 }
 
+// The signed-in user's id, email, name and role travel inside the signed token, so pages
+// know who you are without a database query. Base64url keeps the token free of dots.
+export type SessionUser = { id: string; email: string; name: string | null; isOrganiser: boolean };
+
+export function encodeUser(u: SessionUser): string {
+  return Buffer.from(JSON.stringify([u.id, u.email, u.name ?? "", u.isOrganiser ? 1 : 0])).toString("base64url");
+}
+
+export function decodeUser(subject: string): SessionUser | null {
+  try {
+    const [id, email, name, org] = JSON.parse(Buffer.from(subject, "base64url").toString("utf8"));
+    if (typeof id !== "string" || typeof email !== "string") return null;
+    return { id, email, name: name || null, isOrganiser: org === 1 };
+  } catch {
+    return null;
+  }
+}
+
 /** The gate password (12+ characters) from the environment. */
 export function isGatePassword(given: string, env: Record<string, string | undefined> = process.env): boolean {
   const expected = env.GATE_PASSWORD;

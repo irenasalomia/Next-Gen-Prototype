@@ -4,13 +4,24 @@ import { isUuid } from "@/lib/db";
 import { detailsSchema } from "@/lib/validation";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { getOrder, setOrderDetails } from "@/lib/inventory";
-import { startPayment } from "@/lib/checkout";
+import { startPayment, PaymentSetupError } from "@/lib/checkout";
 import { appUrl } from "@/lib/mail";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    return await handle(req, params);
+  } catch (err) {
+    if (err instanceof PaymentSetupError) return NextResponse.json({ error: err.message }, { status: 503 });
+    console.error("Payment step failed", err);
+    const msg = (err as Error)?.message ?? "";
+    return NextResponse.json({ error: msg.startsWith("Stripe") ? "The payment provider refused the request. Please try again in a moment." : "Something went wrong starting your payment. Please try again." }, { status: 500 });
+  }
+}
+
+async function handle(req: Request, params: Promise<{ id: string }>) {
   const { id } = await params;
   if (!isUuid(id)) return NextResponse.json({ error: "Unknown order" }, { status: 404 });
   if (!rateLimit(`details:${clientIp(req.headers)}`, 20, 60_000)) {

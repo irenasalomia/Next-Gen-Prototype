@@ -1,5 +1,6 @@
 "use client";
 
+import { readJson } from "@/lib/http";
 import { useRef, useState } from "react";
 
 export default function ResaleBuy({ listingId, typeName, price, below }: { listingId: string; typeName: string; price: string; below: string | null }) {
@@ -22,7 +23,7 @@ export default function ResaleBuy({ listingId, typeName, price, below }: { listi
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, holderName: name, idempotencyKey: key.current }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) throw new Error(data.error ?? "Couldn't reserve this ticket.");
       window.location.href = data.redirect;
     } catch (err) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { readJson } from "@/lib/http";
 import { useRef, useState } from "react";
 import Script from "next/script";
 import { money, dynamicPrice } from "@/lib/money";
@@ -35,7 +36,7 @@ export default function TicketPicker(props: {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ eventId, items, idempotencyKey: lastKey.current.key, turnstileToken: token || undefined }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) throw new Error(data.error ?? "Something went wrong. Please try again.");
       window.location.href = `/checkout/${data.orderId}`;
     } catch (err) {

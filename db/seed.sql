@@ -35,3 +35,10 @@ INSERT INTO ticket_types (id, event_id, name, price_cents, capacity, max_per_ord
   ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111113', 'Front row',               14900,   20, 2),
   ('22222222-2222-4222-8222-222222222231', '11111111-1111-4111-8111-111111111114', 'Garden ticket',            2500,  300, 6),
   ('22222222-2222-4222-8222-222222222241', '11111111-1111-4111-8111-111111111115', 'Free entry',                  0,  800, 6);
+
+-- Stock crowd photos (free under the Unsplash License) until organisers upload their own.
+UPDATE events SET cover_url = 'https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?auto=format&fit=crop&w=1600&q=70' WHERE id = '11111111-1111-4111-8111-111111111111';
+UPDATE events SET cover_url = 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?auto=format&fit=crop&w=1600&q=70' WHERE id = '11111111-1111-4111-8111-111111111112';
+UPDATE events SET cover_url = 'https://images.unsplash.com/photo-1543980932-b5fc649a8000?auto=format&fit=crop&w=1600&q=70' WHERE id = '11111111-1111-4111-8111-111111111113';
+UPDATE events SET cover_url = 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1600&q=70' WHERE id = '11111111-1111-4111-8111-111111111114';
+UPDATE events SET cover_url = 'https://images.unsplash.com/photo-1472653816316-3ad6f10a6592?auto=format&fit=crop&w=1600&q=70' WHERE id = '11111111-1111-4111-8111-111111111115';

@@ -1,5 +1,6 @@
 "use client";
 
+import { readJson } from "@/lib/http";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CURRENCIES, convertCents, money, type Currency } from "@/lib/money";
@@ -35,9 +36,9 @@ export default function InsightsClient({ events, selectedId }: { events: Ev[]; s
   const load = useCallback(async () => {
     const q = new URLSearchParams({ event: selectedId, measure: draft.measure, dimension: draft.dimension });
     const res = await fetch(`/api/org/insights?${q}`, { cache: "no-store" });
-    if (res.status === 401) { window.location.href = "/login?role=organiser&next=/org/insights"; return; }
+    if (res.status === 401) { window.location.href = "/org/login"; return; }
     if (!res.ok) { setError("Couldn't refresh the numbers. Retrying…"); return; }
-    const data = await res.json();
+    const data = await readJson(res);
     setError(null);
     setSummary(data.summary);
     setSaved(data.charts);
@@ -90,6 +91,7 @@ export default function InsightsClient({ events, selectedId }: { events: Ev[]; s
           </select>
         </div>
         <div className="row" style={{ gap: 10 }}>
+          <a href={`/events/${selectedId}`} target="_blank" rel="noopener" className="chip">View public page ↗</a>
           <span className="chip" style={{ gap: 8 }} aria-live="polite">
             <span className="live-dot" aria-hidden="true" /> Live · {ago === null ? "loading" : ago <= 1 ? "updated just now" : `updated ${ago}s ago`}
           </span>

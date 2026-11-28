@@ -46,6 +46,7 @@ CREATE TABLE events (
   allow_transfers  boolean NOT NULL DEFAULT true,
   allow_resale     boolean NOT NULL DEFAULT false,
   dynamic_pricing  boolean NOT NULL DEFAULT false,
+  cover_url        text CHECK (cover_url IS NULL OR cover_url LIKE 'https://images.unsplash.com/%'),
   created_at       timestamptz NOT NULL DEFAULT now()
 );
 

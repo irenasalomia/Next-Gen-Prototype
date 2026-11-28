@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { readJson } from "@/lib/http";
 
 type Role = "fan" | "organiser";
 
-export default function LoginForm({ next, initialRole, initialEmail }: { next: string; initialRole: Role; initialEmail: string }) {
-  const [role, setRole] = useState<Role>(initialRole);
+// One form, used by two separate pages: /login (fans) and /org/login (organisers).
+export default function LoginForm({ next, role, initialEmail }: { next: string; role: Role; initialEmail: string }) {
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState("");
@@ -19,7 +20,7 @@ export default function LoginForm({ next, initialRole, initialEmail }: { next: s
     setError(null);
     try {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const data = await res.json().catch(() => ({}));
+      const data = await readJson(res);
       if (!res.ok) throw new Error(data.error ?? "Something went wrong. Please try again.");
       return data;
     } catch (err) {
@@ -34,28 +35,24 @@ export default function LoginForm({ next, initialRole, initialEmail }: { next: s
     e.preventDefault();
     const data = await post("/api/auth/request-code", { email, role });
     if (data) {
-      setDemoCode(data.demoCode ?? null);
+      setDemoCode(typeof data.demoCode === "string" ? data.demoCode : null);
       setStep("code");
     }
   }
 
   async function verify(e: React.FormEvent) {
     e.preventDefault();
-    const data = await post("/api/auth/verify", { email, code, role, name: name || undefined });
-    if (data) window.location.href = role === "organiser" && next === "/tickets" ? "/org/insights" : next;
+    if (await post("/api/auth/verify", { email, code, role, name: name || undefined })) window.location.href = next;
   }
 
   return (
     <div style={{ width: "100%", maxWidth: 420 }} className="stack">
-      <div role="radiogroup" aria-label="Sign in as" className="segmented">
-        <button type="button" role="radio" aria-checked={role === "fan"} onClick={() => setRole("fan")}>I'm going to events</button>
-        <button type="button" role="radio" aria-checked={role === "organiser"} onClick={() => setRole("organiser")}>I'm an organiser</button>
-      </div>
-
       {step === "email" ? (
         <form onSubmit={requestCode} className="stack">
-          <h1 className="display" style={{ fontSize: 40, margin: "8px 0 0" }}>Sign in</h1>
-          <p className="muted" style={{ margin: 0 }}>No password to remember. We'll email you a 6-digit code. New here? The same code creates your account.</p>
+          <h1 className="display" style={{ fontSize: 40, margin: "8px 0 0" }}>{role === "organiser" ? "Organiser sign in" : "Sign in"}</h1>
+          <p className="muted" style={{ margin: 0 }}>
+            No password to remember. We'll email you a 6-digit code. New here? The same code creates your {role === "organiser" ? "organiser " : ""}account.
+          </p>
           <div>
             <label className="field" htmlFor="email">Email</label>
             <input id="email" className="input" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -67,9 +64,7 @@ export default function LoginForm({ next, initialRole, initialEmail }: { next: s
             </div>
           )}
           <button type="submit" className="btn block" disabled={busy}>{busy ? "Sending…" : "Email me a code"}</button>
-          <p className="small muted" style={{ margin: 0 }}>
-            Coming next: passkeys (Face ID / fingerprint) and Google or Apple sign-in.
-          </p>
+          <p className="small muted" style={{ margin: 0 }}>Coming next: passkeys (Face ID / fingerprint) and Google or Apple sign-in.</p>
         </form>
       ) : (
         <form onSubmit={verify} className="stack">
@@ -90,7 +85,6 @@ export default function LoginForm({ next, initialRole, initialEmail }: { next: s
         </form>
       )}
       {error && <p className="error" role="alert" style={{ margin: 0 }}>{error}</p>}
-      <p className="small muted" style={{ margin: 0 }}>Gate staff: <a href="/gate/login">unlock a scanner</a>.</p>
     </div>
   );
 }

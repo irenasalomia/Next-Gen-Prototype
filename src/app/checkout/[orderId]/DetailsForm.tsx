@@ -1,5 +1,6 @@
 "use client";
 
+import { readJson } from "@/lib/http";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -60,7 +61,7 @@ export default function DetailsForm(props: {
           })),
         }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) throw new Error(data.error ?? "Something went wrong. Please try again.");
       window.location.href = data.redirect;
     } catch (err) {

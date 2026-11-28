@@ -1,46 +1,54 @@
 // POST /api/auth/verify — checks the code, creates the account if needed, signs in.
+// Two database round trips in total, so sign-in stays fast.
 import { NextResponse } from "next/server";
-import { pool, transaction } from "@/lib/db";
+import { pool } from "@/lib/db";
 import { loginVerifySchema } from "@/lib/validation";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
-import { createToken, cookieOptions, hashLoginCode, safeEqual, USER_COOKIE, USER_TTL_SECONDS } from "@/lib/session";
+import { createToken, cookieOptions, encodeUser, hashLoginCode, safeEqual, USER_COOKIE, USER_TTL_SECONDS } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  if (!rateLimit(`verify:${clientIp(req.headers)}`, 20, 10 * 60_000)) {
-    return NextResponse.json({ error: "Too many attempts. Wait a few minutes." }, { status: 429 });
-  }
-  const parsed = loginVerifySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the code." }, { status: 400 });
-  const { email, code, role, name } = parsed.data;
+  try {
+    if (!rateLimit(`verify:${clientIp(req.headers)}`, 20, 10 * 60_000)) {
+      return NextResponse.json({ error: "Too many attempts. Wait a few minutes." }, { status: 429 });
+    }
+    const parsed = loginVerifySchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the code." }, { status: 400 });
+    const { email, code, role, name } = parsed.data;
 
-  // One code, five tries, ten minutes. Attempts are counted in the same statement that reads the code.
-  const { rows } = await pool.query(
-    `UPDATE login_codes SET attempts = attempts + 1
-      WHERE email = $1 AND expires_at > now() AND attempts < 5
-      RETURNING code_hash`,
-    [email],
-  );
-  if (!rows[0] || !safeEqual(rows[0].code_hash, hashLoginCode(email, code))) {
-    return NextResponse.json({ error: "That code isn't right, or it has expired. Request a new one." }, { status: 401 });
-  }
-
-  const userId = await transaction(async (client) => {
-    await client.query("DELETE FROM login_codes WHERE email = $1", [email]); // single use
-    const { rows: u } = await client.query(
-      `INSERT INTO users (email, name, is_organiser) VALUES ($1, $2, $3)
-       ON CONFLICT (email) DO UPDATE SET
-         is_organiser = users.is_organiser OR EXCLUDED.is_organiser,
-         name = COALESCE(users.name, EXCLUDED.name)
-       RETURNING id`,
-      [email, name || null, role === "organiser"], // any organiser can sign up: the platform is open
+    // 1) Count the attempt and read the code in one statement: one code, five tries, ten minutes.
+    const { rows } = await pool.query(
+      `UPDATE login_codes SET attempts = attempts + 1
+        WHERE email = $1 AND expires_at > now() AND attempts < 5
+        RETURNING code_hash`,
+      [email],
     );
-    return u[0].id as string;
-  });
+    if (!rows[0] || !safeEqual(rows[0].code_hash, hashLoginCode(email, code))) {
+      return NextResponse.json({ error: "That code isn't right, or it has expired. Request a new one." }, { status: 401 });
+    }
 
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set(USER_COOKIE, createToken("u", userId, USER_TTL_SECONDS), cookieOptions(USER_TTL_SECONDS));
-  return res;
+    // 2) Use up the code and create or load the account, in one statement.
+    //    The account type is set once, at sign-up, and never switches.
+    const { rows: u } = await pool.query(
+      `WITH used AS (DELETE FROM login_codes WHERE email = $1)
+       INSERT INTO users (email, name, is_organiser) VALUES ($1, $2, $3)
+       ON CONFLICT (email) DO UPDATE SET name = COALESCE(users.name, EXCLUDED.name)
+       RETURNING id, email, name, is_organiser`,
+      [email, name || null, role === "organiser"],
+    );
+    const user = u[0];
+    if (user.is_organiser !== (role === "organiser")) {
+      return NextResponse.json({ error: "This email is registered for a different kind of account." }, { status: 409 });
+    }
+
+    const token = createToken("u", encodeUser({ id: user.id, email: user.email, name: user.name, isOrganiser: user.is_organiser }), USER_TTL_SECONDS);
+    const res = NextResponse.json({ ok: true });
+    res.cookies.set(USER_COOKIE, token, cookieOptions(USER_TTL_SECONDS));
+    return res;
+  } catch (err) {
+    console.error("verify failed", err);
+    return NextResponse.json({ error: "Sign-in failed. Please try again." }, { status: 500 });
+  }
 }

@@ -1,6 +1,6 @@
 // Run: npx tsx tests/session.test.ts
 import assert from "node:assert/strict";
-import { createToken, verifyToken, isGatePassword, safeNextPath, hashLoginCode, USER_TTL_SECONDS } from "../src/lib/session.ts";
+import { createToken, verifyToken, isGatePassword, safeNextPath, hashLoginCode, encodeUser, decodeUser, USER_TTL_SECONDS } from "../src/lib/session.ts";
 
 const key = "k".repeat(40);
 const now = 1_800_000_000;
@@ -43,5 +43,15 @@ ok("redirects only to our own pages", () => {
   assert.equal(safeNextPath("https://evil.com", "/"), "/");
   assert.equal(safeNextPath("/\\evil.com", "/"), "/");
 });
+
+ok("session carries the user's role; editing it breaks the signature", () => {
+  const fan = { id: uid, email: "ana.pop@example.com", name: "Ana", isOrganiser: false };
+  const token = createToken("u", encodeUser(fan), USER_TTL_SECONDS, now, key);
+  assert.deepEqual(decodeUser(verifyToken(token, "u", now, key)!), fan);
+  const [k, , exp, sig] = token.split(".");
+  const promoted = encodeUser({ ...fan, isOrganiser: true });
+  assert.equal(verifyToken(`${k}.${promoted}.${exp}.${sig}`, "u", now, key), null);
+});
+ok("garbage session payload is ignored", () => assert.equal(decodeUser("not-base64-json"), null));
 
 console.log(`Session tests: ${n} passed`);

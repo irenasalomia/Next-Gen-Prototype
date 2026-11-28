@@ -81,5 +81,5 @@ src/lib/                    db, inventory (fans), org (organisers), stripe, qr, 
 src/app/                    pages: discover, events, checkout, orders, tickets, transfer, login, org, gate
 src/app/api/                orders, payments, transfers, resale, auth, organiser APIs, scan, photos
 load/                       k6 race + spike tests
-tests/                      unit + database tests
+tests/                      unit + database testss
 ```

@@ -38,6 +38,7 @@ export type EventDetail = {
   startsAt: Date; status: string; currency: string;
   allowTransfers: boolean; allowResale: boolean; dynamicPricing: boolean;
   photoIds: string[]; coverUrl: string | null;
+  series: string | null; dateLabel: string | null; logoUrl: string | null; brandColor: string | null;
   ticketTypes: { id: string; name: string; priceCents: number; basePriceCents: number; remaining: number;
                  capacity: number; reserved: number; maxPerOrder: number }[];
   listings: { id: string; typeName: string; priceCents: number; faceValueCents: number }[];
@@ -67,6 +68,7 @@ export async function getEvent(eventId: string): Promise<EventDetail | null> {
     startsAt: e.starts_at, status: e.status, currency: e.currency,
     allowTransfers: e.allow_transfers, allowResale: e.allow_resale, dynamicPricing: e.dynamic_pricing,
     photoIds: photos.rows.map((p) => p.id), coverUrl: e.cover_url,
+    series: e.series, dateLabel: e.date_label, logoUrl: e.logo_url, brandColor: e.brand_color,
     ticketTypes: types.rows.map((t) => ({
       id: t.id, name: t.name, priceCents: t.price_now, basePriceCents: t.price_cents,
       remaining: t.capacity - t.reserved, capacity: t.capacity, reserved: t.reserved, maxPerOrder: t.max_per_order,
@@ -188,6 +190,7 @@ export type WalletTicket = {
   transfer: { toName: string; toEmail: string; token: string } | null;
   listingPriceCents: number | null; listingHeld: boolean;
   mine: boolean; // false = bought by this user for someone else (read-only)
+  dateLabel: string | null; brandColor: string | null; logoUrl: string | null;
 };
 
 export async function walletTickets(email: string): Promise<WalletTicket[]> {
@@ -195,6 +198,7 @@ export async function walletTickets(email: string): Promise<WalletTicket[]> {
     `SELECT tk.id, tk.holder_name, tk.holder_email, tk.status, tk.face_value_cents, t.name AS type_name,
             e.id AS event_id, e.name AS event_name, e.venue, e.city, e.starts_at, e.currency,
             e.allow_transfers, e.allow_resale, e.status AS event_status,
+            e.date_label, e.brand_color, e.logo_url,
             tr.to_name, tr.to_email, tr.token,
             l.price_cents AS listing_price, l.status AS listing_status,
             lower(tk.holder_email) = $1 AS mine
@@ -215,6 +219,7 @@ export async function walletTickets(email: string): Promise<WalletTicket[]> {
     eventOnSale: r.event_status === "on_sale",
     transfer: r.token ? { toName: r.to_name, toEmail: r.to_email, token: r.token } : null,
     listingPriceCents: r.listing_price, listingHeld: r.listing_status === "held", mine: r.mine,
+    dateLabel: r.date_label, brandColor: r.brand_color, logoUrl: r.logo_url,
   }));
 }
 

@@ -167,5 +167,27 @@ check "fan attempt didn't use the code" "0" "$(q "SELECT used_count FROM organis
 q "INSERT INTO organiser_codes (code, expires_at) VALUES ('EPS-OLD', now() - interval '1 day');"
 check "expired code refused" "f" "$(q "SELECT redeem_organiser_code('$ORG2', 'EPS-OLD');")"
 
+# ---------------------------------------------------------------
+echo; echo "Ratings: only people who went"
+RU=$(q "INSERT INTO users (email) VALUES ('rater@example.com') RETURNING id;")
+OU=$(q "INSERT INTO users (email) VALUES ('outsider@example.com') RETURNING id;")
+PAST=$(q "INSERT INTO events (name, venue, starts_at, status) VALUES ('Past Fest', 'Beach', now() - interval '3 days', 'closed') RETURNING id;")
+PT=$(q "INSERT INTO ticket_types (event_id, name, price_cents, capacity, reserved) VALUES ('$PAST', 'GA', 1000, 10, 1) RETURNING id;")
+PO=$(q "INSERT INTO orders (event_id, email, status, total_cents, currency, expires_at, idempotency_key) VALUES ('$PAST', 'rater@example.com', 'paid', 1000, 'EUR', now(), 'rate-test') RETURNING id;")
+q "INSERT INTO tickets (order_id, ticket_type_id, holder_name, holder_email, face_value_cents) VALUES ('$PO', '$PT', 'Rater', 'Rater@Example.com', 1000);" >/dev/null
+check "attendee can rate" "t" "$(q "SELECT rate_event('$RU', '$PAST', 5);")"
+check "re-rating updates, not duplicates" "t|1|4" "$(q "SELECT rate_event('$RU', '$PAST', 4)")|$(q "SELECT count(*) FROM event_ratings WHERE event_id='$PAST'")|$(q "SELECT stars FROM event_ratings WHERE event_id='$PAST'")"
+check "non-attendee can't rate" "f" "$(q "SELECT rate_event('$OU', '$PAST', 5);")"
+check "stars out of range refused" "f" "$(q "SELECT rate_event('$RU', '$PAST', 9);")"
+check "future event can't be rated yet" "f" "$(q "SELECT rate_event('$RU', '$EVENT', 5);")"
+
+echo; echo "Likes and on-sale alerts"
+q "INSERT INTO event_likes (user_id, event_id) VALUES ('$RU', '$EVENT') ON CONFLICT DO NOTHING; INSERT INTO event_likes (user_id, event_id) VALUES ('$RU', '$EVENT') ON CONFLICT DO NOTHING;" >/dev/null
+check "a like counts once" "1" "$(q "SELECT count(*) FROM event_likes WHERE event_id='$EVENT';")"
+q "DELETE FROM users WHERE id='$OU';" >/dev/null
+check "deleting an account removes its likes and alerts" "0" "$(q "SELECT count(*) FROM event_likes WHERE user_id='$OU';")"
+check "announced is a valid status" "announced" "$(q "UPDATE events SET status='announced' WHERE id='$PAST' RETURNING status;")"
+check "can't buy an announced event" "1" "$(psql "$DB" -qtAX -c "SELECT reserve_tickets('$PAST', 'ann-1', '[{\"ticket_type_id\":\"$PT\",\"quantity\":1}]'::jsonb, 'web');" 2>&1 | grep -c NOT_ON_SALE || true)"
+
 echo; echo "Result: $pass passed, $fail failed"
 [[ $fail -eq 0 ]]

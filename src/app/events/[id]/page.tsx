@@ -8,6 +8,9 @@ import SiteHeader, { SiteFooter } from "@/components/SiteHeader";
 import { coverFor } from "@/lib/photos";
 import TicketPicker from "./TicketPicker";
 import ResaleBuy from "./ResaleBuy";
+import { currentUser } from "@/lib/auth";
+import { pool } from "@/lib/db";
+import { AlertButton, LikeButton, ShareButton } from "@/components/EventActions";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +19,13 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   if (!isUuid(id)) notFound();
   const event = await getEvent(id);
   if (!event || event.status === "draft") notFound();
+  const user = await currentUser();
+  const { rows: [mine] } = await pool.query(
+    `SELECT (SELECT count(*) FROM event_likes WHERE event_id = $1)::int AS likes,
+            EXISTS (SELECT 1 FROM event_likes WHERE event_id = $1 AND user_id = $2::uuid) AS liked,
+            EXISTS (SELECT 1 FROM event_alerts WHERE event_id = $1 AND user_id = $2::uuid AND notified_at IS NULL) AS alerted`,
+    [id, user && !user.isOrganiser ? user.id : null],
+  );
   const [cover, ...gallery] = event.photoIds;
   const heroImage = coverFor({ coverId: cover, coverUrl: event.coverUrl, category: event.category });
 
@@ -32,7 +42,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         ? "Yes, only here and never above the price you paid. Fans buying from you get a fresh ticket in their name."
         : "Resale isn't available for this event.",
     ],
-    ["What do I need at the gate?", "The QR code on your phone or a printout. Each code works once."],
+    ["What do I need at the gate?", "The live code in your account on your phone. It changes every 10 seconds, so screenshots and printouts won't get in. Each ticket works once."],
   ];
   if (event.dynamicPricing) {
     faqs.push(["Why might the price change?", "Prices step up as each ticket type sells: +10% once half are gone and +20% from 80%. Buying early always costs less."]);
@@ -41,22 +51,30 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   return (
     <>
       <SiteHeader current="events" />
-      <section className="hero hero-photo" style={{ backgroundImage: `url(${heroImage})` }}>
+      <section className={`hero ${event.logoUrl ? "hero-brand" : "hero-photo"}`}
+        style={event.logoUrl ? { background: event.brandColor ?? "var(--panel-2)" } : { backgroundImage: `url(${heroImage})` }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {event.logoUrl && <img src={event.logoUrl} alt={`${event.name} logo`} className="hero-logo" />}
         <div className="wrap" style={{ paddingTop: 24, paddingBottom: 40, minHeight: "clamp(260px, 42vh, 460px)", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 32 }}>
           <Link href="/" className="btn small dark" style={{ alignSelf: "flex-start" }}>← All events</Link>
           <div className="stack" style={{ gap: 8 }}>
             <span className="badge" style={{ alignSelf: "flex-start", background: "var(--accent)", color: "var(--accent-ink)" }}>{event.category.toUpperCase()}</span>
-            <h1 className="display" style={{ fontSize: "clamp(40px, 7vw, 96px)", margin: 0, maxWidth: 1000 }}>{event.name}</h1>
+            <h1 className={`display${event.logoUrl ? " sr-only" : ""}`} style={{ fontSize: "clamp(40px, 7vw, 96px)", margin: 0, maxWidth: 1000 }}>{event.name}</h1>
           </div>
         </div>
       </section>
 
       <main className="wrap page split">
         <div className="main">
+          {event.logoUrl && <h2 className="display" style={{ marginTop: 0, fontSize: "clamp(34px, 5vw, 56px)" }}>{event.name}</h2>}
+          <div className="row" style={{ justifyContent: "flex-start", gap: 8, marginBottom: 16 }}>
+            <LikeButton eventId={event.id} liked={mine.liked} likes={mine.likes} />
+            <ShareButton name={event.name} />
+          </div>
           <div className="grid-2">
             <div className="card">
               <span className="small muted">WHEN</span>
-              <div style={{ fontWeight: 700, marginTop: 4 }}>{eventDate(event.startsAt)}</div>
+              <div style={{ fontWeight: 700, marginTop: 4 }}>{event.dateLabel ?? eventDate(event.startsAt)}</div>
             </div>
             <div className="card">
               <span className="small muted">WHERE</span>
@@ -113,8 +131,13 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         </div>
 
         <aside className="side card" aria-label="Tickets" style={{ padding: 24 }}>
-          <h2 className="display" style={{ marginTop: 0 }}>Choose your pass</h2>
-          {event.status === "on_sale" ? (
+          <h2 className="display" style={{ marginTop: 0 }}>{event.status === "announced" ? "Coming soon" : "Choose your pass"}</h2>
+          {event.status === "announced" ? (
+            <div className="stack">
+              <p className="soft" style={{ margin: 0 }}>Tickets aren&apos;t on sale yet. We&apos;ll email you the moment they are.</p>
+              <AlertButton eventId={event.id} alerted={mine.alerted} block />
+            </div>
+          ) : event.status === "on_sale" ? (
             <TicketPicker
               eventId={event.id}
               currency={event.currency}

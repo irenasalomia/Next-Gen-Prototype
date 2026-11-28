@@ -34,7 +34,7 @@ export async function POST(req: Request) {
       `WITH used AS (DELETE FROM login_codes WHERE email = $1)
        INSERT INTO users (email, name, is_organiser) VALUES ($1, $2, $3)
        ON CONFLICT (email) DO UPDATE SET name = COALESCE(users.name, EXCLUDED.name)
-       RETURNING id, email, name, is_organiser, organiser_verified_at IS NOT NULL AS verified`,
+       RETURNING id, email, name, is_organiser, organiser_verified_at IS NOT NULL AS verified, onboarded_at IS NULL AS needs_onboarding`,
       [email, name || null, role === "organiser"],
     );
     const user = u[0];
@@ -52,7 +52,8 @@ export async function POST(req: Request) {
     }
 
     const token = createToken("u", encodeUser({ id: user.id, email: user.email, name: user.name, isOrganiser: user.is_organiser, verified }), USER_TTL_SECONDS);
-    const res = NextResponse.json({ ok: true, verified, codeProblem });
+    // New fans pick their artists next.
+    const res = NextResponse.json({ ok: true, verified, codeProblem, onboard: !user.is_organiser && user.needs_onboarding === true });
     res.cookies.set(USER_COOKIE, token, cookieOptions(USER_TTL_SECONDS));
     return res;
   } catch (err) {

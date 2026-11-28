@@ -26,7 +26,7 @@ export default async function TransferPage({ params }: { params: Promise<{ token
           <span className="muted">{eventDate(t.starts_at)} · {t.venue}{t.city ? `, ${t.city}` : ""}</span>
           <span>{t.type_name}, in the name of <strong>{t.to_name}</strong>, from {t.from_email}.</span>
 
-          {t.status === "accepted" && <p className="notice">This ticket has already been accepted. <Link href="/tickets">Open my tickets</Link></p>}
+          {t.status === "accepted" && <p className="notice">This ticket has already been accepted. <Link href="/account">Open my wallet</Link></p>}
           {t.status === "cancelled" && <p className="notice">The sender cancelled this transfer.</p>}
           {t.status === "pending" && !user && (
             <Link className="btn" href={`/login?email=${encodeURIComponent(t.to_email)}&next=${encodeURIComponent(`/transfer/${token}`)}`}>

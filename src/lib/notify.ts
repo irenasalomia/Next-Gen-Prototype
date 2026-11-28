@@ -15,9 +15,9 @@ export async function sendTicketEmails(orderId: string, baseUrl: string) {
       `Your tickets for ${order.eventName}`,
       [
         `${names.length === 1 ? "A ticket" : `${names.length} tickets`} for ${order.eventName} ${names.length === 1 ? "is" : "are"} ready: ${names.join(", ")}.`,
-        `Sign in with this email address to see the QR code${names.length === 1 ? "" : "s"}, add ${names.length === 1 ? "it" : "them"} to your phone, or transfer a ticket.`,
+        `Sign in with this email address to see the live entry code${names.length === 1 ? "" : "s"} or transfer a ticket. The code changes every few seconds, so open it at the gate rather than taking a screenshot.`,
       ],
-      { url: `${baseUrl}/tickets`, label: "Open my tickets" },
+      { url: `${baseUrl}/account`, label: "Open my wallet" },
     );
   }
   if (order.email && !byEmail.has(order.email)) {

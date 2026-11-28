@@ -46,7 +46,7 @@ export default function LoginForm({ initialRole, fanNext, initialEmail }: { init
   async function verify(e: React.FormEvent) {
     e.preventDefault();
     const data = await post("/api/auth/verify", { email, code, role, name: name || undefined, organiserCode: orgCode || undefined });
-    if (data) window.location.href = role === "organiser" ? "/org/insights" : fanNext;
+    if (data) window.location.href = role === "organiser" ? "/org/insights" : data.onboard ? `/welcome?next=${encodeURIComponent(fanNext)}` : fanNext;
   }
 
   return (

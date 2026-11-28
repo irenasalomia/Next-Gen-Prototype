@@ -12,7 +12,7 @@ export default function AcceptButton({ token }: { token: string }) {
     setError(null);
     const res = await fetch(`/api/transfers/${token}/accept`, { method: "POST" });
     const data = await readJson(res);
-    if (res.ok) window.location.href = "/tickets";
+    if (res.ok) window.location.href = "/account";
     else {
       setError(data.error ?? "Couldn't accept the ticket.");
       setBusy(false);

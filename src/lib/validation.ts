@@ -94,7 +94,7 @@ export const newEventSchema = z.object({
 });
 
 export const eventSettingsSchema = z.object({
-  status: z.enum(["draft", "on_sale", "closed"]).optional(),
+  status: z.enum(["draft", "announced", "on_sale", "closed"]).optional(),
   allowTransfers: z.boolean().optional(),
   allowResale: z.boolean().optional(),
   dynamicPricing: z.boolean().optional(),

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 
 type Outcome = {
-  result: "valid" | "already_used" | "wrong_event" | "invalid" | "void" | "transfer_pending" | "listed" | "unknown" | "error";
+  result: "valid" | "already_used" | "wrong_event" | "invalid" | "expired" | "void" | "transfer_pending" | "listed" | "unknown" | "error";
   holderName?: string;
   ticketType?: string;
   eventName?: string;
@@ -17,6 +17,7 @@ const LOOK: Record<Outcome["result"], { label: string; tone: "ok" | "warn" | "ba
   already_used: { label: "ALREADY USED", tone: "bad" },
   wrong_event: { label: "WRONG EVENT", tone: "warn" },
   invalid: { label: "NOT A VALID TICKET", tone: "bad" },
+  expired: { label: "OLD CODE: ask them to open the live ticket", tone: "bad" },
   void: { label: "REPLACED: OLD CODE", tone: "bad" },
   transfer_pending: { label: "BEING TRANSFERRED", tone: "warn" },
   listed: { label: "LISTED FOR RESALE", tone: "warn" },

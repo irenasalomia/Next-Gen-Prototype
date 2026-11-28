@@ -66,7 +66,7 @@ export default async function OrderPage({
             </div>
           ))}
           <p className="small muted" style={{ margin: 0 }}>To see a QR code, sign in with the email the ticket was sent to.</p>
-          <Link href="/tickets" className="btn" style={{ alignSelf: "flex-start" }}>Open my tickets</Link>
+          <Link href="/account" className="btn" style={{ alignSelf: "flex-start" }}>Open my wallet</Link>
         </div>
       </div>
     );

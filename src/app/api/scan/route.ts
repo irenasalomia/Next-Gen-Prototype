@@ -1,5 +1,5 @@
 // POST /api/scan — gate check. Gate devices, or organisers for their own events.
-// 1) the QR signature must be genuine, 2) the database lets each ticket in once.
+// 1) the live code must be genuine and from the last ~30 seconds, 2) the database lets each ticket in once.
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { currentUser, hasGateSession, ownsEvent } from "@/lib/auth";
@@ -26,8 +26,10 @@ export async function POST(req: Request) {
 
   const secret = process.env.QR_SECRET;
   if (!secret) return NextResponse.json({ error: "Scanner not configured" }, { status: 500 });
-  const ticketId = verifyTicketCode(parsed.data.code, secret);
-  if (!ticketId) return NextResponse.json({ result: "invalid" }); // forged or not one of ours
+  const check = verifyTicketCode(parsed.data.code, secret);
+  // "expired": a real code, but too old to be the live screen (a screenshot or a recording).
+  if (!check.ok) return NextResponse.json({ result: check.reason });
+  const ticketId = check.ticketId;
 
   const outcome = await admitTicket(ticketId, parsed.data.eventId);
   const info = outcome === "unknown" ? null : await getTicketInfo(ticketId);

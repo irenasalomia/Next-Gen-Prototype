@@ -99,3 +99,16 @@ INSERT INTO artists (name, origin, genre, known_for, series, position) VALUES
  ('Lucenzo',         'intl', 'Latin',   'NIBIRU 2027 · GALAXIA', '{nibiru}',        31),
  ('Robin Thicke',    'intl', 'R&B',     'NIBIRU 2027',          '{nibiru}',        32)
 ON CONFLICT (name) DO NOTHING;
+
+-- GALAXIA 2027 goes on sale tomorrow at 10:00 Bucharest time: the ticket drop with a countdown.
+-- (Change the time from the organiser dashboard before a demo.)
+INSERT INTO ticket_types (id, event_id, name, price_cents, capacity, max_per_order)
+VALUES
+ ('33333333-3333-4333-8333-333333333303', '22222222-2222-4222-8222-222222222203', 'Day pass', 19900, 8000, 6),
+ ('33333333-3333-4333-8333-333333333304', '22222222-2222-4222-8222-222222222203', '4-day pass', 54900, 12000, 6)
+ON CONFLICT (id) DO NOTHING;
+UPDATE events SET status = 'announced',
+       onsale_at = ((date_trunc('day', now() AT TIME ZONE 'Europe/Bucharest') + interval '1 day 10 hours') AT TIME ZONE 'Europe/Bucharest')
+ WHERE id = '22222222-2222-4222-8222-222222222203';
+
+UPDATE events SET queue_enabled = true, queue_rate = 600 WHERE id = '22222222-2222-4222-8222-222222222203';

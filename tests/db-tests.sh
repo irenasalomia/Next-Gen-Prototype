@@ -189,5 +189,58 @@ check "deleting an account removes its likes and alerts" "0" "$(q "SELECT count(
 check "announced is a valid status" "announced" "$(q "UPDATE events SET status='announced' WHERE id='$PAST' RETURNING status;")"
 check "can't buy an announced event" "1" "$(psql "$DB" -qtAX -c "SELECT reserve_tickets('$PAST', 'ann-1', '[{\"ticket_type_id\":\"$PT\",\"quantity\":1}]'::jsonb, 'web');" 2>&1 | grep -c NOT_ON_SALE || true)"
 
+# ---------------------------------------------------------------
+echo; echo "Friends and ticket drops"
+FA=$(q "INSERT INTO users (email, name) VALUES ('fa@example.com', 'Fa') RETURNING id;")
+FB=$(q "INSERT INTO users (email, name) VALUES ('fb@example.com', 'Fb') RETURNING id;")
+check "request sent" "requested" "$(q "SELECT add_friend('$FA', 'FB@example.com');")"
+check "asking again doesn't duplicate" "requested|1" "$(q "SELECT add_friend('$FA', 'fb@example.com')")|$(q "SELECT count(*) FROM friendships")"
+check "asking back accepts" "accepted" "$(q "SELECT add_friend('$FB', 'fa@example.com');")"
+check "then already friends" "already" "$(q "SELECT add_friend('$FA', 'fb@example.com');")"
+check "can't add yourself" "self" "$(q "SELECT add_friend('$FA', 'fa@example.com');")"
+check "unknown email becomes an invite" "invited" "$(q "SELECT add_friend('$FA', 'newbie@example.com');")"
+FN=$(q "INSERT INTO users (email) VALUES ('newbie@example.com') RETURNING id;")
+check "invite turns into a request at sign-up" "1|0" "$(q "SELECT claim_friend_invites('$FN', 'newbie@example.com')")|$(q "SELECT count(*) FROM friend_invites")"
+q "INSERT INTO users (email, is_organiser) VALUES ('org-x@example.com', true);" >/dev/null
+check "organisers can't be added" "organiser" "$(q "SELECT add_friend('$FA', 'org-x@example.com');")"
+check "a pair is one row either way" "1" "$(psql "$DB" -qtAX -c "INSERT INTO friendships (requester_id, addressee_id) VALUES ('$FB', '$FA');" 2>&1 | grep -c duplicate || true)"
+DROP=$(q "INSERT INTO events (name, venue, starts_at, status, onsale_at) VALUES ('Drop Fest', 'Beach', now() + interval '60 days', 'announced', now() + interval '1 hour') RETURNING id;")
+check "drop stays closed before its time" "0" "$(q "SELECT count(*) FROM open_due_sales('$DROP');")"
+q "UPDATE events SET onsale_at = now() - interval '1 second' WHERE id = '$DROP';" >/dev/null
+check "drop opens when its time comes" "1|on_sale" "$(q "SELECT count(*) FROM open_due_sales('$DROP')")|$(q "SELECT status FROM events WHERE id='$DROP'")"
+check "opening twice does nothing" "0" "$(q "SELECT count(*) FROM open_due_sales('$DROP');")"
+
+# ---------------------------------------------------------------
+echo; echo "Virtual queue"
+QE=$(q "INSERT INTO events (name, venue, starts_at, status, onsale_at, queue_enabled, queue_rate) VALUES ('Queue Fest', 'Beach', now() + interval '60 days', 'announced', now() + interval '1 hour', true, 60) RETURNING id;")
+q "INSERT INTO ticket_types (event_id, name, price_cents, capacity) VALUES ('$QE', 'GA', 1000, 100);" >/dev/null
+for i in $(seq 1 50); do q "SELECT join_queue('$QE', 'fan-$i');" >/dev/null; done
+check "early arrivals have no place yet" "50|0" "$(q "SELECT count(*) FROM queue_entries WHERE event_id='$QE'")|$(q "SELECT count(position) FROM queue_entries WHERE event_id='$QE'")"
+check "joining twice keeps one place" "50" "$(q "SELECT join_queue('$QE', 'fan-7') IS NULL; SELECT count(*) FROM queue_entries WHERE event_id='$QE';" | tail -1)"
+q "UPDATE events SET onsale_at = now() - interval '1 second' WHERE id = '$QE';" >/dev/null
+check "opening gives everyone a place 1..50" "1|50|50" "$(q "SELECT count(*) FROM open_due_sales('$QE')")|$(q "SELECT max(position) FROM queue_entries WHERE event_id='$QE'")|$(q "SELECT count(DISTINCT position) FROM queue_entries WHERE event_id='$QE'")"
+check "places are shuffled, not join order" "t" "$(q "SELECT count(*) FILTER (WHERE position = substring(subject from 5)::int) < 50 FROM queue_entries WHERE event_id='$QE'")"
+check "late joiner goes to the back" "51" "$(q "SELECT join_queue('$QE', 'late-fan');")"
+check "let in 10" "10|10" "$(q "SELECT advance_queue('$QE', 10)")|$(q "SELECT count(*) FROM queue_entries WHERE event_id='$QE' AND status='admitted'")"
+check "the first 10 places went in" "10" "$(q "SELECT max(position) FROM queue_entries WHERE event_id='$QE' AND status='admitted'")"
+q "UPDATE queue_entries SET expires_at = now() - interval '1 second' WHERE event_id='$QE' AND status='admitted';" >/dev/null
+q "SELECT advance_queue('$QE', 0);" >/dev/null
+check "turns that ran out expire" "10" "$(q "SELECT count(*) FROM queue_entries WHERE event_id='$QE' AND status='expired'")"
+check "rejoining after expiry goes to the back" "52" "$(q "SELECT join_queue('$QE', (SELECT subject FROM queue_entries WHERE event_id='$QE' AND status='expired' LIMIT 1));")"
+
+echo; echo "Rush simulator: no overselling under load"
+SRC=$(q "INSERT INTO events (name, venue, starts_at, status) VALUES ('Sim Source', 'Beach', now() + interval '60 days', 'on_sale') RETURNING id;")
+q "INSERT INTO ticket_types (event_id, name, price_cents, capacity) VALUES ('$SRC', 'GA', 1000, 900), ('$SRC', 'VIP', 5000, 100);" >/dev/null
+SIM=$(q "SELECT start_rush('$SRC', 3000, 10000, 15, 500);")
+check "sandbox has 500 tickets split like the source" "450|50" "$(q "SELECT capacity FROM ticket_types WHERE event_id='$SIM' AND name='GA'")|$(q "SELECT capacity FROM ticket_types WHERE event_id='$SIM' AND name='VIP'")"
+check "3,000 fans in line, 6,000 refreshes ignored" "3000|6000" "$(q "SELECT count(*) FROM queue_entries WHERE event_id='$SIM'")|$(q "SELECT joins_ignored FROM sim_runs WHERE event_id='$SIM'")"
+for i in $(seq 1 80); do r=$(q "SELECT sim_tick('$SIM');"); [ "$r" = "t" ] && break; done
+check "the rush finishes" "t" "$r"
+check "sold out exactly: 500 tickets issued for 500 seats" "500|500" "$(q "SELECT sum(reserved) FROM ticket_types WHERE event_id='$SIM'")|$(q "SELECT count(*) FROM tickets tk JOIN ticket_types t ON t.id=tk.ticket_type_id WHERE t.event_id='$SIM'")"
+check "declined cards put tickets back on sale" "t" "$(q "SELECT payments_failed > 0 AND tickets_returned > 0 FROM sim_runs WHERE event_id='$SIM'")"
+check "fans left over were told it's sold out" "t" "$(q "SELECT count(*) > 0 FROM queue_entries WHERE event_id='$SIM' AND status='sold_out'")"
+check "sandbox is hidden and deletable" "0" "$(q "SELECT delete_sandbox('$SIM'); SELECT count(*) FROM events WHERE id='$SIM';" | tail -1)"
+check "the real event wasn't touched" "0" "$(q "SELECT sum(reserved) FROM ticket_types WHERE event_id='$SRC'")"
+
 echo; echo "Result: $pass passed, $fail failed"
 [[ $fail -eq 0 ]]

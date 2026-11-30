@@ -9,6 +9,9 @@ Built with Next.js, PostgreSQL and Stripe (test mode). **To put it online, follo
 
 **Fans**
 - **For you feed**: festivals by the artists you follow come first ("Because you follow Ian, Azteca and Playboi Carti"), with likes, share, and "notify me when tickets go on sale" for announced events. Beach, Please! 2027 and NIBIRU 2027 are seeded from public announcements
+- **Stories and posts**: friends and artists in stories at the top; posts for ticket drops (live countdown), festivals ("Because you follow…", "Liked by Maria"), and what friends just bought ("Andrei got 2 tickets · Go with Andrei")
+- **Friends**: add by email (people without an account get an invite); friends see which events each other is going to, nobody else does
+- **Ticket drops with a virtual queue**: a countdown to the on-sale time; fans wait in a waiting room and get a *random* place when it opens (so refreshing or bots don't help), one place per account, a bot check on joining, 10 minutes to buy when it's their turn
 - New fans pick artists at sign-up (Romanian acts and international artists who played Beach, Please! and NIBIRU)
 - Search and categories under "All events"; event pages with photos, FAQs and fan resale
 - Pick tickets → a 10-minute hold starts → add a name per ticket → send all tickets to yourself or each to its owner → pay on Stripe
@@ -21,7 +24,8 @@ Built with Next.js, PostgreSQL and Stripe (test mode). **To put it online, follo
 - Create an event from one sentence ("Rooftop techno night at Linea, Bucharest, 5 June 2027 22:00. 300 general at 90 lei…"), then check and publish
 - Upload up to 8 photos; choose EUR, RON, GBP or USD
 - Switch transfers, resale and dynamic pricing on or off, per event, any time
-- Announce an event before it goes on sale; putting it on sale emails every fan who asked to be told
+- Announce an event before it goes on sale, set the on-sale time (it opens by itself) and switch on the queue; fans who asked to be told are emailed
+- **Simulate the rush**: send up to 20,000 simulated fans, bots and declined cards at a hidden copy of an event, through the same queue and checkout functions real fans use, and watch it sell out with zero oversold
 - **Live insights**, refreshed every 5 seconds: revenue, tickets sold and left per category, sales per day, people in checkout, check-ins, resales; show money in any of the four currencies
 - **Build your own charts**: tickets, revenue or orders, split by ticket type, day, weekday, time of day or sales channel; save them to the dashboard
 - Gate scanner on a phone camera (`/gate`), for organisers or staff with the gate password

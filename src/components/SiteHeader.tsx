@@ -4,7 +4,7 @@ import Logo from "./Logo";
 
 // Fans and organisers each see only their own area: a signed-in fan gets "My account",
 // a signed-in organiser gets "Dashboard". "For organisers" shows only to visitors who aren't signed in.
-export default async function SiteHeader({ current }: { current?: "events" | "account" }) {
+export default async function SiteHeader({ current }: { current?: "events" | "all" | "account" }) {
   const user = await currentUser();
   return (
     <header className="site-header">
@@ -12,7 +12,7 @@ export default async function SiteHeader({ current }: { current?: "events" | "ac
         <Link href="/" className="brand" aria-label="EPS home"><Logo size={64} full /></Link>
         <nav aria-label="Main" className="nav">
           <Link href="/" aria-current={current === "events" ? "page" : undefined}>{user && !user.isOrganiser ? "For you" : "Events"}</Link>
-          <Link href="/?tab=all">All events</Link>
+          <Link href="/?tab=all" aria-current={current === "all" ? "page" : undefined}>All events</Link>
           {!user && <Link href="/login?as=organiser">For organisers</Link>}
         </nav>
         {user ? (

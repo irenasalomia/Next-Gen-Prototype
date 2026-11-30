@@ -364,3 +364,10 @@ select.input { padding: 0 10px; }
 .post-text { display: flex; flex-direction: column; gap: 4px; padding: 6px 16px 16px; }
 .post-row { display: flex; align-items: center; gap: 14px; padding: 0 16px 4px; }
 @media (max-width: 720px) { .post-media { height: 240px; } .discover-side { position: static; max-width: none; } }
+
+/* Stories split into Friends and Your artists */
+.stories { gap: 22px; align-items: flex-start; }
+.story-group { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.story-group + .story-group { padding-left: 22px; border-left: 1px solid var(--line); }
+.story-label { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.story-row { display: flex; gap: 14px; }

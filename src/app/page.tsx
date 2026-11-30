@@ -23,7 +23,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
 
   return (
     <>
-      <SiteHeader current="events" />
+      <SiteHeader current={all ? "all" : "events"} />
       <main className="wrap page">
         <div className="discover">
           <div className="discover-main">
@@ -85,29 +85,47 @@ async function Feed({ userId, email }: { userId: string | null; email: string | 
 
   return (
     <>
-      <section aria-label="Stories" className="stories">
-        {social?.friends.map((f) => (
-          <Link key={f.id} href="/account?tab=friends" className="story">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <span className={`story-ring${f.going.length ? " live" : ""}`}><img src={`/api/users/${f.id}/photo`} alt="" /></span>
-            <span className="small">{f.name.split(" ")[0]}</span>
-          </Link>
-        ))}
-        {storyArtists.map((a) => (
-          <span key={a.id} className="story">
-            <span className={`story-ring${a.followed ? " artist" : ""}`}><Avatar name={a.name} src={a.photoUrl} size={60} /></span>
-            <span className="small">{a.name}</span>
-          </span>
-        ))}
+      <div className="stories">
         {userId && (
-          <Link href="/welcome?edit=1" className="story">
-            <span className="story-ring add" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
-            </span>
-            <span className="small">Artists</span>
-          </Link>
+          <section aria-label="Friends" className="story-group">
+            <span className="story-label">Friends</span>
+            <div className="story-row">
+              {social?.friends.map((f) => (
+                <Link key={f.id} href="/account?tab=friends" className="story" title={f.going.length ? `${f.name} is going to ${f.going[0]}` : f.name}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <span className={`story-ring${f.going.length ? " live" : ""}`}><img src={`/api/users/${f.id}/photo`} alt="" /></span>
+                  <span className="small">{f.name.split(" ")[0]}</span>
+                </Link>
+              ))}
+              <Link href="/account?tab=friends" className="story">
+                <span className="story-ring add" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
+                </span>
+                <span className="small">Add friend</span>
+              </Link>
+            </div>
+          </section>
         )}
-      </section>
+        <section aria-label={mine.length ? "Your artists" : "Artists"} className="story-group">
+          <span className="story-label">{mine.length ? "Your artists" : "Artists"}</span>
+          <div className="story-row">
+            {storyArtists.map((a) => (
+              <span key={a.id} className="story">
+                <span className={`story-ring${a.followed ? " artist" : ""}`}><Avatar name={a.name} src={a.photoUrl} size={60} /></span>
+                <span className="small">{a.name}</span>
+              </span>
+            ))}
+            {userId && (
+              <Link href="/welcome?edit=1" className="story">
+                <span className="story-ring add" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
+                </span>
+                <span className="small">{mine.length ? "Edit" : "Add artists"}</span>
+              </Link>
+            )}
+          </div>
+        </section>
+      </div>
 
       {!userId && (
         <div className="post row" style={{ padding: 18 }}>

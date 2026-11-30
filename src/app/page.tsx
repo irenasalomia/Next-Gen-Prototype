@@ -156,11 +156,13 @@ async function Side({ userId }: { userId: string | null }) {
           <Link href="/login" className="btn small" style={{ alignSelf: "flex-start" }}>Sign in</Link>
         </section>
       )}
-      <section className="card dashed stack">
-        <strong>Selling tickets?</strong>
-        <span className="small muted">Organisers verified by EPS create an event in minutes and watch every sale live.</span>
-        <Link href="/login?as=organiser" className="small" style={{ fontWeight: 700 }}>List your event</Link>
-      </section>
+      {!userId && (
+        <section className="card dashed stack">
+          <strong>Selling tickets?</strong>
+          <span className="small muted">Organisers verified by EPS create an event in minutes and watch every sale live.</span>
+          <Link href="/login?as=organiser" className="small" style={{ fontWeight: 700 }}>List your event</Link>
+        </section>
+      )}
     </aside>
   );
 }

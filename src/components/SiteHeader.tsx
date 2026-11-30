@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { currentUser } from "@/lib/auth";
+import Logo from "./Logo";
 
 // Fans and organisers each see only their own area: a signed-in fan gets "My account",
 // a signed-in organiser gets "Dashboard". "For organisers" shows only to visitors who aren't signed in.
@@ -8,9 +9,10 @@ export default async function SiteHeader({ current }: { current?: "events" | "ac
   return (
     <header className="site-header">
       <div className="wrap">
-        <Link href="/" className="brand">EPS</Link>
+        <Link href="/" className="brand" aria-label="EPS home"><Logo size={42} /></Link>
         <nav aria-label="Main" className="nav">
           <Link href="/" aria-current={current === "events" ? "page" : undefined}>{user && !user.isOrganiser ? "For you" : "Events"}</Link>
+          <Link href="/?tab=all">All events</Link>
           {!user && <Link href="/login?as=organiser">For organisers</Link>}
         </nav>
         {user ? (

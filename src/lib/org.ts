@@ -36,21 +36,25 @@ export async function createEvent(organiserId: string, e: NewEventInput): Promis
 
 export async function myEvents(organiserId: string) {
   const { rows } = await pool.query(
-    `SELECT id, name, starts_at, status, currency, allow_transfers, allow_resale, dynamic_pricing
-       FROM events WHERE organiser_id = $1 ORDER BY starts_at`,
+    `SELECT id, name, starts_at, status, currency, allow_transfers, allow_resale, dynamic_pricing, onsale_at, sandbox
+       FROM events WHERE organiser_id = $1 ORDER BY sandbox, starts_at`,
     [organiserId],
   );
   return rows.map((r) => ({
     id: r.id as string, name: r.name as string, startsAt: r.starts_at as Date, status: r.status as string,
     currency: r.currency as Currency, allowTransfers: r.allow_transfers as boolean,
     allowResale: r.allow_resale as boolean, dynamicPricing: r.dynamic_pricing as boolean,
+    onsaleAt: r.onsale_at ? new Date(r.onsale_at).toISOString() : null, sandbox: r.sandbox as boolean,
   }));
 }
 
 export async function updateEventSettings(
   eventId: string,
-  s: { status?: string; allowTransfers?: boolean; allowResale?: boolean; dynamicPricing?: boolean },
+  s: { status?: string; allowTransfers?: boolean; allowResale?: boolean; dynamicPricing?: boolean; onsaleAt?: string | null },
 ) {
+  if (s.onsaleAt !== undefined) {
+    await pool.query(`UPDATE events SET onsale_at = $2 WHERE id = $1`, [eventId, s.onsaleAt]);
+  }
   const { rowCount } = await pool.query(
     `UPDATE events SET status = COALESCE($2, status),
                        allow_transfers = COALESCE($3, allow_transfers),

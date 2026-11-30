@@ -98,6 +98,7 @@ export const eventSettingsSchema = z.object({
   allowTransfers: z.boolean().optional(),
   allowResale: z.boolean().optional(),
   dynamicPricing: z.boolean().optional(),
+  onsaleAt: z.string().datetime({ offset: true }).nullable().optional(), // when an announced event opens by itself
 });
 
 export const chartSchema = z.object({

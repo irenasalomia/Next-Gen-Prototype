@@ -10,16 +10,49 @@ export type FeedEvent = {
   id: string; name: string; venue: string; city: string; category: string; startsAt: Date; status: string;
   currency: string; fromCents: number | null; coverId: string | null; coverUrl: string | null;
   series: string | null; dateLabel: string | null; logoUrl: string | null; brandColor: string | null; featured: boolean;
-  likes: number; liked: boolean; alerted: boolean; going: number;
+  likes: number; liked: boolean; alerted: boolean; going: number; onsaleAt: Date | null;
   because: string[]; followsSeries: boolean; score: number;
+  friendsGoing: Friend[]; friendsLiked: Friend[]; friendsWaiting: Friend[]; waiting: number;
 };
 
+export type Friend = { id: string; name: string };
+
+const FRIENDS_CTE = `fr AS (SELECT CASE WHEN f.requester_id = $1::uuid THEN f.addressee_id ELSE f.requester_id END AS id
+                                FROM friendships f WHERE f.status = 'accepted' AND $1::uuid IN (f.requester_id, f.addressee_id))`;
+
+/** Friends of this user who hold a ticket for the event (JSON list of {id, name}). */
+const FRIENDS_GOING = (eventCol: string) => `COALESCE((
+   SELECT json_agg(DISTINCT jsonb_build_object('id', u.id, 'name', COALESCE(split_part(u.name, ' ', 1), split_part(u.email, '@', 1))))
+     FROM tickets tk JOIN ticket_types t ON t.id = tk.ticket_type_id
+     JOIN users u ON u.email = lower(tk.holder_email)
+    WHERE t.event_id = ${eventCol} AND tk.status IN ('valid', 'used', 'listed', 'transfer_pending')
+      AND u.id IN (SELECT id FROM fr)), '[]')`;
+
+const parseJson = <T,>(v: unknown): T => (typeof v === "string" ? JSON.parse(v) : v) as T;
+
+/** Opens announced events whose on-sale time has come, and emails the fans waiting for them. */
+export async function openDueSales(eventId?: string): Promise<string[]> {
+  const { rows } = await pool.query(`SELECT open_due_sales($1::uuid) AS id`, [eventId ?? null]);
+  const ids = rows.map((r) => r.id as string).filter(Boolean);
+  for (const id of ids) await sendOnSaleAlerts(id, process.env.APP_URL ?? "");
+  return ids;
+}
+
 export async function feed(userId: string | null): Promise<FeedEvent[]> {
+  await openDueSales();
   const { rows } = await pool.query(
-    `WITH fa AS (SELECT a.name, a.series, a.position FROM user_artists ua JOIN artists a ON a.id = ua.artist_id WHERE ua.user_id = $1::uuid),
+    `WITH ${FRIENDS_CTE},
+          fa AS (SELECT a.name, a.series, a.position FROM user_artists ua JOIN artists a ON a.id = ua.artist_id WHERE ua.user_id = $1::uuid),
           fs AS (SELECT series FROM user_series WHERE user_id = $1::uuid)
      SELECT e.id, e.name, e.venue, e.city, e.category, e.starts_at, e.status, e.currency, e.cover_url,
-            e.series, e.date_label, e.logo_url, e.brand_color, e.featured,
+            e.series, e.date_label, e.logo_url, e.brand_color, e.featured, e.onsale_at,
+            ${FRIENDS_GOING("e.id")} AS friends_going,
+            COALESCE((SELECT json_agg(jsonb_build_object('id', u.id, 'name', COALESCE(split_part(u.name, ' ', 1), split_part(u.email, '@', 1))))
+                        FROM event_likes l JOIN users u ON u.id = l.user_id WHERE l.event_id = e.id AND u.id IN (SELECT id FROM fr)), '[]') AS friends_liked,
+            COALESCE((SELECT json_agg(jsonb_build_object('id', u.id, 'name', COALESCE(split_part(u.name, ' ', 1), split_part(u.email, '@', 1))))
+                        FROM event_alerts x JOIN users u ON u.id = x.user_id WHERE x.event_id = e.id AND x.notified_at IS NULL AND u.id IN (SELECT id FROM fr)), '[]') AS friends_waiting,
+            ((SELECT count(*) FROM event_alerts x WHERE x.event_id = e.id AND x.notified_at IS NULL)
+             + (SELECT count(*) FROM queue_entries q WHERE q.event_id = e.id AND q.status = 'waiting'))::int AS waiting,
             (SELECT min(current_price(t.price_cents, t.reserved, t.capacity, e.dynamic_pricing))
                FROM ticket_types t WHERE t.event_id = e.id AND t.reserved < t.capacity) AS from_cents,
             (SELECT p.id FROM event_photos p WHERE p.event_id = e.id ORDER BY p.position LIMIT 1) AS cover_id,
@@ -31,19 +64,22 @@ export async function feed(userId: string | null): Promise<FeedEvent[]> {
             COALESCE((SELECT array_agg(fa.name ORDER BY fa.position) FROM fa WHERE e.series = ANY (fa.series)), '{}') AS because,
             EXISTS (SELECT 1 FROM fs WHERE fs.series = e.series) AS follows_series
        FROM events e
-      WHERE e.status IN ('on_sale', 'announced') AND e.starts_at > now() - interval '1 day'
+      WHERE e.status IN ('on_sale', 'announced') AND NOT e.sandbox AND e.starts_at > now() - interval '1 day'
       ORDER BY e.starts_at
       LIMIT 80`,
     [userId],
   );
   const list = rows.map((r) => {
     const because = r.because as string[];
-    const score = (r.featured ? 2 : 0) + (r.status === "on_sale" && r.from_cents !== null ? 1 : 0) + (r.follows_series ? 3 : 0) + Math.min(because.length, 4) * 2 + (r.liked ? 1 : 0) + (r.alerted ? 1 : 0);
+    const friendsGoing = parseJson<Friend[]>(r.friends_going);
+    const score = friendsGoing.length * 2 + (r.featured ? 2 : 0) + (r.status === "on_sale" && r.from_cents !== null ? 1 : 0) + (r.follows_series ? 3 : 0) + Math.min(because.length, 4) * 2 + (r.liked ? 1 : 0) + (r.alerted ? 1 : 0);
     return {
       id: r.id, name: r.name, venue: r.venue, city: r.city, category: r.category, startsAt: r.starts_at, status: r.status,
       currency: r.currency, fromCents: r.from_cents, coverId: r.cover_id, coverUrl: r.cover_url,
       series: r.series, dateLabel: r.date_label, logoUrl: r.logo_url, brandColor: r.brand_color, featured: r.featured,
       likes: r.likes, liked: r.liked, alerted: r.alerted, going: r.going, because, followsSeries: r.follows_series, score,
+      onsaleAt: r.onsale_at, friendsGoing,
+      friendsLiked: parseJson<Friend[]>(r.friends_liked), friendsWaiting: parseJson<Friend[]>(r.friends_waiting), waiting: r.waiting,
     } satisfies FeedEvent;
   });
   // Most relevant first; ties keep date order.
@@ -196,4 +232,107 @@ export async function setUserPhoto(userId: string, mime: string, data: Buffer) {
 
 export async function deleteUserPhoto(userId: string) {
   await pool.query(`DELETE FROM user_photos WHERE user_id = $1`, [userId]);
+}
+
+// ---------- Friends ----------
+
+export async function friendsGoingTo(userId: string, eventId: string): Promise<Friend[]> {
+  const { rows } = await pool.query(`WITH ${FRIENDS_CTE} SELECT ${FRIENDS_GOING("$2::uuid")} AS f`, [userId, eventId]);
+  return parseJson<Friend[]>(rows[0].f);
+}
+
+export type AddFriendResult = "self" | "organiser" | "already" | "accepted" | "requested" | "invited" | "limit";
+
+export async function addFriend(userId: string, email: string): Promise<AddFriendResult> {
+  const { rows } = await pool.query(`SELECT add_friend($1, $2) AS r`, [userId, email]);
+  return rows[0].r as AddFriendResult;
+}
+
+export async function claimFriendInvites(userId: string, email: string) {
+  await pool.query(`SELECT claim_friend_invites($1, $2)`, [userId, email]);
+}
+
+/** accept / decline an incoming request, cancel an outgoing one, or remove a friend. */
+export async function respondToFriend(userId: string, otherId: string, action: "accept" | "remove"): Promise<boolean> {
+  if (action === "accept") {
+    const { rowCount } = await pool.query(
+      `UPDATE friendships SET status = 'accepted', accepted_at = now()
+        WHERE requester_id = $2 AND addressee_id = $1 AND status = 'pending'`,
+      [userId, otherId],
+    );
+    return rowCount === 1;
+  }
+  const { rowCount } = await pool.query(
+    `DELETE FROM friendships WHERE (requester_id = $1 AND addressee_id = $2) OR (requester_id = $2 AND addressee_id = $1)`,
+    [userId, otherId],
+  );
+  return (rowCount ?? 0) > 0;
+}
+
+export async function cancelInvite(userId: string, email: string) {
+  await pool.query(`DELETE FROM friend_invites WHERE requester_id = $1 AND email = lower($2)`, [userId, email]);
+}
+
+export type FriendRow = { id: string; name: string; email: string; since: Date; going: string[] };
+
+export async function friendsOverview(userId: string) {
+  const [friends, incoming, outgoing, invites] = await Promise.all([
+    pool.query(
+      `WITH ${FRIENDS_CTE}
+       SELECT u.id, COALESCE(u.name, split_part(u.email, '@', 1)) AS name, u.email,
+              (SELECT f.accepted_at FROM friendships f WHERE $1::uuid IN (f.requester_id, f.addressee_id) AND u.id IN (f.requester_id, f.addressee_id)) AS since,
+              COALESCE((SELECT array_agg(DISTINCT e.name) FROM tickets tk JOIN ticket_types t ON t.id = tk.ticket_type_id
+                         JOIN events e ON e.id = t.event_id
+                        WHERE lower(tk.holder_email) = u.email AND tk.status IN ('valid', 'listed', 'transfer_pending')
+                          AND e.starts_at > now()), '{}') AS going
+         FROM users u WHERE u.id IN (SELECT id FROM fr) ORDER BY name`,
+      [userId],
+    ),
+    pool.query(
+      `SELECT u.id, COALESCE(u.name, split_part(u.email, '@', 1)) AS name, u.email FROM friendships f JOIN users u ON u.id = f.requester_id
+        WHERE f.addressee_id = $1 AND f.status = 'pending' ORDER BY f.created_at DESC`,
+      [userId],
+    ),
+    pool.query(
+      `SELECT u.id, COALESCE(u.name, split_part(u.email, '@', 1)) AS name, u.email FROM friendships f JOIN users u ON u.id = f.addressee_id
+        WHERE f.requester_id = $1 AND f.status = 'pending' ORDER BY f.created_at DESC`,
+      [userId],
+    ),
+    pool.query(`SELECT email FROM friend_invites WHERE requester_id = $1 ORDER BY created_at DESC`, [userId]),
+  ]);
+  type P = { id: string; name: string; email: string };
+  return {
+    friends: friends.rows.map((r) => ({ id: r.id, name: r.name, email: r.email, since: r.since, going: r.going })) as FriendRow[],
+    incoming: incoming.rows as P[],
+    outgoing: outgoing.rows as P[],
+    invites: invites.rows.map((r) => r.email as string),
+  };
+}
+
+/** You can see a profile photo if it's yours, or the person is a friend or has asked to be one. */
+export async function canSeePhoto(viewerId: string, ownerId: string): Promise<boolean> {
+  if (viewerId === ownerId) return true;
+  const { rows } = await pool.query(
+    `SELECT 1 FROM friendships WHERE (requester_id = $1 AND addressee_id = $2) OR (requester_id = $2 AND addressee_id = $1)`,
+    [viewerId, ownerId],
+  );
+  return rows.length > 0;
+}
+
+export type Activity = { friendId: string; friendName: string; eventId: string; eventName: string; tickets: number; at: Date };
+
+/** What friends did lately: tickets they got in the last 30 days (newest first). */
+export async function friendActivity(userId: string): Promise<Activity[]> {
+  const { rows } = await pool.query(
+    `WITH ${FRIENDS_CTE}
+     SELECT u.id AS friend_id, COALESCE(split_part(u.name, ' ', 1), split_part(u.email, '@', 1)) AS friend_name,
+            e.id AS event_id, e.name AS event_name, count(*)::int AS tickets, max(tk.issued_at) AS at
+       FROM tickets tk JOIN ticket_types t ON t.id = tk.ticket_type_id JOIN events e ON e.id = t.event_id
+       JOIN users u ON u.email = lower(tk.holder_email)
+      WHERE u.id IN (SELECT id FROM fr) AND tk.status <> 'void' AND tk.issued_at > now() - interval '30 days'
+        AND e.starts_at > now() AND NOT e.sandbox
+      GROUP BY u.id, e.id ORDER BY max(tk.issued_at) DESC LIMIT 10`,
+    [userId],
+  );
+  return rows.map((r) => ({ friendId: r.friend_id, friendName: r.friend_name, eventId: r.event_id, eventName: r.event_name, tickets: r.tickets, at: r.at }));
 }

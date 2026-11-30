@@ -11,7 +11,7 @@ export type EventCard = {
 
 export async function listEvents(opts: { q?: string; category?: string } = {}): Promise<EventCard[]> {
   const params: unknown[] = [];
-  let where = "e.status = 'on_sale'";
+  let where = "e.status = 'on_sale' AND NOT e.sandbox";
   if (opts.category) { params.push(opts.category); where += ` AND e.category = $${params.length}`; }
   if (opts.q) {
     params.push(`%${opts.q.replace(/[\\%_]/g, (c) => "\\" + c)}%`);
@@ -38,7 +38,8 @@ export type EventDetail = {
   startsAt: Date; status: string; currency: string;
   allowTransfers: boolean; allowResale: boolean; dynamicPricing: boolean;
   photoIds: string[]; coverUrl: string | null;
-  series: string | null; dateLabel: string | null; logoUrl: string | null; brandColor: string | null;
+  series: string | null; dateLabel: string | null; logoUrl: string | null; brandColor: string | null; onsaleAt: Date | null;
+  queueEnabled: boolean; sandbox: boolean;
   ticketTypes: { id: string; name: string; priceCents: number; basePriceCents: number; remaining: number;
                  capacity: number; reserved: number; maxPerOrder: number }[];
   listings: { id: string; typeName: string; priceCents: number; faceValueCents: number }[];
@@ -68,7 +69,8 @@ export async function getEvent(eventId: string): Promise<EventDetail | null> {
     startsAt: e.starts_at, status: e.status, currency: e.currency,
     allowTransfers: e.allow_transfers, allowResale: e.allow_resale, dynamicPricing: e.dynamic_pricing,
     photoIds: photos.rows.map((p) => p.id), coverUrl: e.cover_url,
-    series: e.series, dateLabel: e.date_label, logoUrl: e.logo_url, brandColor: e.brand_color,
+    series: e.series, dateLabel: e.date_label, logoUrl: e.logo_url, brandColor: e.brand_color, onsaleAt: e.onsale_at,
+    queueEnabled: e.queue_enabled, sandbox: e.sandbox,
     ticketTypes: types.rows.map((t) => ({
       id: t.id, name: t.name, priceCents: t.price_now, basePriceCents: t.price_cents,
       remaining: t.capacity - t.reserved, capacity: t.capacity, reserved: t.reserved, maxPerOrder: t.max_per_order,

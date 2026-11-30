@@ -4,6 +4,8 @@ import { money } from "@/lib/money";
 import { eventDate } from "@/lib/dates";
 import { coverFor } from "@/lib/photos";
 import { AlertButton, LikeButton } from "./EventActions";
+import Countdown from "./Countdown";
+import FriendsGoing from "./FriendsGoing";
 
 export function becauseLine(names: string[]) {
   if (names.length === 0) return null;
@@ -30,18 +32,21 @@ export function EventMedia({ e, big, badge }: { e: Pick<FeedEvent, "name" | "log
 export default function FeedCard({ e, big, signedIn }: { e: FeedEvent; big?: boolean; signedIn: boolean }) {
   const why = becauseLine(e.because) ?? (e.followsSeries ? `You follow ${e.name.replace(/\s+\d{4}$/, "")}` : null);
   const onSale = e.status === "on_sale";
-  const badge = onSale ? (e.fromCents === null ? "SOLD OUT" : "ON SALE NOW") : "ANNOUNCED";
+  const drop = !onSale && e.onsaleAt && new Date(e.onsaleAt).getTime() > Date.now() ? new Date(e.onsaleAt).toISOString() : null;
+  const badge = onSale ? (e.fromCents === null ? "SOLD OUT" : "ON SALE NOW") : drop ? "TICKET DROP" : "ANNOUNCED";
   const price = e.fromCents === null ? null : e.fromCents === 0 ? "Free" : `from ${money(e.fromCents, e.currency)}`;
   return (
     <article className={`feed-card${big ? " big" : ""}`}>
       <Link href={`/events/${e.id}`} className="feed-link" aria-label={e.name}>
         <EventMedia e={e} big={big} badge={badge} />
       </Link>
+      {drop && <div className="drop-strip"><Countdown to={drop} /></div>}
       <div className="feed-body">
         <Link href={`/events/${e.id}`} className="feed-title display">{e.name}</Link>
         {why && signedIn && <span className="why">{why}</span>}
         <span className="soft">{when(e)} · {e.venue}{e.city ? `, ${e.city}` : ""}</span>
-        {e.going > 0 && <span className="small muted">{e.going.toLocaleString("en-GB")} {e.going === 1 ? "fan has" : "fans have"} tickets</span>}
+        <FriendsGoing friends={e.friendsGoing} />
+        {e.going > 0 && e.friendsGoing.length === 0 && <span className="small muted">{e.going.toLocaleString("en-GB")} {e.going === 1 ? "fan has" : "fans have"} tickets</span>}
         <div className="feed-actions">
           <LikeButton eventId={e.id} liked={e.liked} likes={e.likes} />
           {onSale ? (
@@ -50,7 +55,7 @@ export default function FeedCard({ e, big, signedIn }: { e: FeedEvent; big?: boo
               <Link href={`/events/${e.id}`} className="btn small">Get tickets</Link>
             </>
           ) : (
-            <AlertButton eventId={e.id} alerted={e.alerted} />
+            <AlertButton eventId={e.id} alerted={e.alerted} compact />
           )}
         </div>
       </div>

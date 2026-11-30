@@ -1,126 +1,167 @@
 import Link from "next/link";
 import { listEvents } from "@/lib/inventory";
-import { feed, artists as allArtists, history } from "@/lib/fan";
+import { feed, artists as allArtists, history, friendsOverview, friendActivity, type FeedEvent } from "@/lib/fan";
 import { money } from "@/lib/money";
 import { dayMonth } from "@/lib/dates";
 import SiteHeader, { SiteFooter } from "@/components/SiteHeader";
 import { currentUser } from "@/lib/auth";
 import { coverFor } from "@/lib/photos";
-import FeedCard from "@/components/FeedCard";
 import Avatar from "@/components/Avatar";
 import RateStars from "@/components/RateStars";
+import AddFriendForm from "@/components/AddFriendForm";
+import { ActivityPost, EventPost } from "@/components/Posts";
 
 export const dynamic = "force-dynamic";
 
-const TABS = [["for-you", "For you"], ["following", "Following"], ["all", "All events"]] as const;
 const CATEGORIES = [["", "All"], ["festival", "Festivals"], ["concert", "Concerts"], ["comedy", "Comedy"], ["family", "Family"]] as const;
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; cat?: string }> }) {
   const sp = await searchParams;
   const user = await currentUser();
   const fan = user && !user.isOrganiser ? user : null;
-  const tab = TABS.some(([id]) => id === sp.tab) ? sp.tab! : "for-you";
-  const firstName = fan?.name?.split(" ")[0];
+  const all = sp.tab === "all" || !!sp.q;
 
   return (
     <>
       <SiteHeader current="events" />
       <main className="wrap page">
-        <div className="row" style={{ alignItems: "flex-end" }}>
-          <h1 className="display" style={{ fontSize: "clamp(44px, 6vw, 80px)", margin: 0 }}>
-            {tab === "all" ? "All events" : firstName ? `For you, ${firstName}` : "For you"}
-          </h1>
-          <nav aria-label="Feed" className="segmented tabs">
-            {TABS.map(([id, label]) => (
-              <Link key={id} href={id === "for-you" ? "/" : `/?tab=${id}`} aria-current={tab === id ? "page" : undefined}>{label}</Link>
-            ))}
-          </nav>
+        <div className="discover">
+          <div className="discover-main">
+            <div className="row" style={{ flexWrap: "nowrap", gap: 10 }}>
+              <form role="search" action="/" style={{ flex: 1 }}>
+                <input type="hidden" name="tab" value="all" />
+                <label htmlFor="q" className="sr-only">Search events</label>
+                <input id="q" name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Search artists, events, places" className="input" style={{ borderRadius: 999, minHeight: 46 }} />
+              </form>
+              {all && <Link href="/" className="btn small ghost">For you</Link>}
+            </div>
+            {all ? <AllEvents q={sp.q} cat={sp.cat} /> : <Feed userId={fan?.id ?? null} email={fan?.email ?? null} />}
+          </div>
+          {!all && <Side userId={fan?.id ?? null} />}
         </div>
-        {tab === "all" ? <AllEvents q={sp.q} cat={sp.cat} /> : <Feed userId={fan?.id ?? null} email={fan?.email ?? null} following={tab === "following"} />}
       </main>
       <SiteFooter />
     </>
   );
 }
 
-async function Feed({ userId, email, following }: { userId: string | null; email: string | null; following: boolean }) {
-  const [events, artistList, past] = await Promise.all([
+async function Feed({ userId, email }: { userId: string | null; email: string | null }) {
+  const [events, artistList, past, social, activity] = await Promise.all([
     feed(userId),
-    userId ? allArtists(userId) : Promise.resolve([]),
+    allArtists(userId),
     userId && email ? history(userId, email) : Promise.resolve([]),
+    userId ? friendsOverview(userId) : Promise.resolve(null),
+    userId ? friendActivity(userId) : Promise.resolve([]),
   ]);
   const mine = artistList.filter((a) => a.followed);
+  const storyArtists = (mine.length ? mine : artistList.slice(0, 8));
   const toRate = past.find((p) => p.stars === null);
-  const list = following ? events.filter((e) => e.because.length || e.followsSeries || e.liked || e.alerted) : events;
-  const top = following ? list : list.filter((e) => e.score > 0);
-  const more = following ? [] : list.filter((e) => e.score === 0);
-  const [hero, ...rest] = top.length ? top : more.splice(0, 1);
+  const byId = new Map(events.map((e) => [e.id, e] as [string, FeedEvent]));
+
+  // Drops (with a countdown) first, then the ranked feed. Friend activity and a rating
+  // question are slotted in between, like posts from people you know.
+  const drops = events.filter((e) => e.status === "announced" && e.onsaleAt && new Date(e.onsaleAt).getTime() > Date.now());
+  const rest = events.filter((e) => !drops.includes(e));
+  const posts: React.ReactNode[] = [];
+  const acts = [...activity];
+  [...drops, ...rest].forEach((e, i) => {
+    posts.push(<EventPost key={e.id} e={e} signedIn={!!userId} />);
+    if ((i === 0 || i === 2 || i === 4) && acts.length) {
+      const a = acts.shift()!;
+      posts.push(<ActivityPost key={`a-${a.friendId}-${a.eventId}`} a={a} e={byId.get(a.eventId)} />);
+    }
+    if (i === 1 && toRate) {
+      posts.push(
+        <article key="rate" className="post" style={{ padding: 18 }}>
+          <div className="stack">
+            <span className="small muted" style={{ fontWeight: 700, letterSpacing: "0.08em" }}>FROM YOUR HISTORY</span>
+            <strong style={{ fontSize: 18 }}>You were at {toRate.name}. How was it?</strong>
+            <RateStars eventId={toRate.eventId} stars={null} />
+          </div>
+        </article>,
+      );
+    }
+  });
 
   return (
     <>
-      {userId ? (
-        <section aria-label="Your artists" className="rail">
-          {mine.map((a) => (
-            <span key={a.id} className="rail-item">
-              <Avatar name={a.name} src={a.photoUrl} size={64} ring />
-              <span className="small">{a.name}</span>
-            </span>
-          ))}
-          <Link href="/welcome?edit=1" className="rail-item">
-            <span className="avatar add" style={{ width: 64, height: 64 }} aria-hidden="true">
+      <section aria-label="Stories" className="stories">
+        {social?.friends.map((f) => (
+          <Link key={f.id} href="/account?tab=friends" className="story">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <span className={`story-ring${f.going.length ? " live" : ""}`}><img src={`/api/users/${f.id}/photo`} alt="" /></span>
+            <span className="small">{f.name.split(" ")[0]}</span>
+          </Link>
+        ))}
+        {storyArtists.map((a) => (
+          <span key={a.id} className="story">
+            <span className={`story-ring${a.followed ? " artist" : ""}`}><Avatar name={a.name} src={a.photoUrl} size={60} /></span>
+            <span className="small">{a.name}</span>
+          </span>
+        ))}
+        {userId && (
+          <Link href="/welcome?edit=1" className="story">
+            <span className="story-ring add" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
             </span>
-            <span className="small">{mine.length ? "Edit" : "Add artists"}</span>
+            <span className="small">Artists</span>
           </Link>
-        </section>
-      ) : (
-        <div className="card row" style={{ marginTop: 20 }}>
-          <span className="soft">Sign in and pick your artists: your feed puts their festivals first and tells you the moment tickets go on sale.</span>
+        )}
+      </section>
+
+      {!userId && (
+        <div className="post row" style={{ padding: 18 }}>
+          <span className="soft">Sign in to see what your friends are going to, and festivals by the artists you love first.</span>
           <Link href="/login" className="btn small">Sign in</Link>
         </div>
       )}
 
-      {following && list.length === 0 && (
-        <div className="card stack" style={{ marginTop: 24 }}>
-          <strong>Nothing here yet</strong>
-          <span className="muted">Follow artists or like an event and it shows up here.</span>
-          <Link href="/welcome?edit=1" className="btn small" style={{ alignSelf: "flex-start" }}>Pick artists</Link>
-        </div>
-      )}
+      <div className="posts">{posts}</div>
+    </>
+  );
+}
 
-      <div className="feed">
-        {hero && <FeedCard e={hero} big signedIn={!!userId} />}
-        {toRate && !following && (
-          <article className="card stack feed-note">
-            <span className="small muted" style={{ fontWeight: 700, letterSpacing: "0.08em" }}>FROM YOUR HISTORY</span>
-            <strong style={{ fontSize: 18 }}>You were at {toRate.name}. How was it?</strong>
-            <RateStars eventId={toRate.eventId} stars={null} />
-          </article>
-        )}
-        <div className="feed-grid">
-          {rest.map((e) => <FeedCard key={e.id} e={e} signedIn={!!userId} />)}
-        </div>
-      </div>
-
-      {more.length > 0 && (
-        <section aria-label="Recommended">
-          <h2 className="display">{top.length ? "Recommended for you" : "Coming up"}</h2>
-          <div className="feed-grid">
-            {more.map((e) => <FeedCard key={e.id} e={e} signedIn={!!userId} />)}
-          </div>
+async function Side({ userId }: { userId: string | null }) {
+  const social = userId ? await friendsOverview(userId) : null;
+  const going = social ? social.friends.filter((f) => f.going.length) : [];
+  return (
+    <aside className="discover-side">
+      {userId ? (
+        <>
+          <section className="card stack" aria-label="Friends going soon">
+            <h2 style={{ margin: 0, fontSize: 16 }}>Friends going soon</h2>
+            {going.length === 0 && <span className="small muted">When friends get tickets, you&apos;ll see them here.</span>}
+            {going.slice(0, 6).map((f) => (
+              <div key={f.id} className="row" style={{ justifyContent: "flex-start", flexWrap: "nowrap", gap: 12 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="friend-photo" src={`/api/users/${f.id}/photo`} alt="" width={40} height={40} style={{ width: 40, height: 40 }} />
+                <span className="stack" style={{ gap: 0, minWidth: 0 }}><strong style={{ fontSize: 14 }}>{f.name}</strong><span className="small muted">{f.going[0]}{f.going.length > 1 ? ` +${f.going.length - 1}` : ""}</span></span>
+              </div>
+            ))}
+            {social && social.incoming.length > 0 && (
+              <Link href="/account?tab=friends" className="small" style={{ fontWeight: 700 }}>{social.incoming.length} friend {social.incoming.length === 1 ? "request" : "requests"} waiting</Link>
+            )}
+          </section>
+          <section className="card stack" aria-label="Add friends">
+            <h2 style={{ margin: 0, fontSize: 16 }}>Add friends</h2>
+            <span className="small muted">See who&apos;s going and go together.</span>
+            <AddFriendForm />
+            <Link href="/account?tab=friends" className="small">All friends</Link>
+          </section>
+        </>
+      ) : (
+        <section className="card stack">
+          <h2 style={{ margin: 0, fontSize: 16 }}>Better with friends</h2>
+          <span className="small muted">Add friends to see who&apos;s going, and get tickets together.</span>
+          <Link href="/login" className="btn small" style={{ alignSelf: "flex-start" }}>Sign in</Link>
         </section>
       )}
-
-      {!userId && (
-        <div className="card dashed row" style={{ marginTop: 48, padding: 28 }}>
-          <div className="stack" style={{ gap: 6, maxWidth: 640 }}>
-            <strong className="display" style={{ fontSize: 30 }}>Selling tickets?</strong>
-            <span className="soft">Organisers verified by EPS create an event in minutes, choose their rules and watch every sale live.</span>
-          </div>
-          <Link href="/login?as=organiser" className="btn ghost">List your event</Link>
-        </div>
-      )}
-    </>
+      <section className="card dashed stack">
+        <strong>Selling tickets?</strong>
+        <span className="small muted">Organisers verified by EPS create an event in minutes and watch every sale live.</span>
+        <Link href="/login?as=organiser" className="small" style={{ fontWeight: 700 }}>List your event</Link>
+      </section>
+    </aside>
   );
 }
 
@@ -131,13 +172,6 @@ async function AllEvents({ q = "", cat = "" }: { q?: string; cat?: string }) {
   const link = (c: string) => `/?${new URLSearchParams({ tab: "all", ...(query ? { q: query } : {}), ...(c ? { cat: c } : {}) })}`;
   return (
     <>
-      <form role="search" action="/" className="row" style={{ justifyContent: "flex-start", marginTop: 20 }}>
-        <input type="hidden" name="tab" value="all" />
-        {category && <input type="hidden" name="cat" value={category} />}
-        <label htmlFor="q" className="sr-only">Search events</label>
-        <input id="q" name="q" type="search" defaultValue={query} placeholder="Artists, events, places" className="input" style={{ maxWidth: 520, borderRadius: 999, minHeight: 54 }} />
-        <button type="submit" className="btn">Search</button>
-      </form>
       <nav aria-label="Categories" className="row" style={{ justifyContent: "flex-start", gap: 8, marginTop: 14 }}>
         {CATEGORIES.map(([id, label]) => (
           <Link key={id} href={link(id)} className="chip" aria-current={category === id ? "true" : undefined}>{label}</Link>

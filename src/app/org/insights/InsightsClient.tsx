@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CURRENCIES, convertCents, money, type Currency } from "@/lib/money";
 
-type Ev = { id: string; name: string; startsAt: string; status: string; currency: Currency; allowTransfers: boolean; allowResale: boolean; dynamicPricing: boolean };
+type Ev = { id: string; name: string; startsAt: string; status: string; currency: Currency; allowTransfers: boolean; allowResale: boolean; dynamicPricing: boolean; onsaleAt: string | null };
 type Summary = {
   revenueCents: number; revenueTodayCents: number; sold: number; soldToday: number; held: number; checkedIn: number; resold: number;
   capacity: number; left: number;
@@ -33,7 +33,7 @@ export default function InsightsClient({ events, selectedId }: { events: Ev[]; s
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [building, setBuilding] = useState(false);
-  const [settings, setSettings] = useState({ status: ev.status, allowTransfers: ev.allowTransfers, allowResale: ev.allowResale, dynamicPricing: ev.dynamicPricing });
+  const [settings, setSettings] = useState<{ status: string; allowTransfers: boolean; allowResale: boolean; dynamicPricing: boolean; onsaleAt: string | null }>({ status: ev.status, allowTransfers: ev.allowTransfers, allowResale: ev.allowResale, dynamicPricing: ev.dynamicPricing, onsaleAt: ev.onsaleAt });
 
   const load = useCallback(async () => {
     const q = new URLSearchParams({ event: selectedId, measure: draft.measure, dimension: draft.dimension });
@@ -215,6 +215,17 @@ export default function InsightsClient({ events, selectedId }: { events: Ev[]; s
             <option value="closed">Closed</option>
           </select>
         </div>
+        {settings.status === "announced" && (
+          <div className="row" style={{ padding: "12px 0", borderTop: "1px solid var(--line)" }}>
+            <div className="stack" style={{ gap: 2 }}>
+              <label htmlFor="onsale" style={{ fontWeight: 600 }}>Goes on sale at</label>
+              <span className="small muted">Fans see a countdown. At this time it opens by itself and everyone waiting is emailed.</span>
+            </div>
+            <input id="onsale" type="datetime-local" className="input" style={{ width: "auto", minHeight: 40, borderRadius: 10 }}
+              defaultValue={settings.onsaleAt ? toLocalInput(settings.onsaleAt) : ""}
+              onChange={(e) => { const v = (e.target as HTMLInputElement).value; saveSetting({ onsaleAt: v ? new Date(v).toISOString() : null }); }} />
+          </div>
+        )}
         <Toggle label="Free transfers between fans" hint="The old code stops working; the new owner's name goes on the ticket" on={settings.allowTransfers}
           onChange={(on) => saveSetting({ allowTransfers: on })} />
         <Toggle label="Fan-to-fan resale" hint="Only here, never above face value" on={settings.allowResale}
@@ -224,6 +235,13 @@ export default function InsightsClient({ events, selectedId }: { events: Ev[]; s
       </section>
     </div>
   );
+}
+
+// <input type="datetime-local"> wants local time without a zone.
+function toLocalInput(iso: string) {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 function Pills<T extends string>({ label, options, value, onPick }: { label: string; options: [T, string][]; value: T; onPick: (v: T) => void }) {

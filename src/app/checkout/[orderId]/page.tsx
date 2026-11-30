@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { isUuid } from "@/lib/db";
 import { getOrder, getOrderItems } from "@/lib/inventory";
-import { currentUser } from "@/lib/auth";
+import { requireFan } from "@/lib/auth";
 import { money } from "@/lib/money";
 import { eventDate } from "@/lib/dates";
 import SiteHeader, { SiteFooter } from "@/components/SiteHeader";
@@ -14,11 +14,13 @@ export const metadata = { title: "Your details", robots: { index: false } };
 export default async function CheckoutPage({ params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = await params;
   if (!isUuid(orderId)) notFound();
+  // Buying needs an account: tickets and the receipt go to the signed-in email.
+  const user = await requireFan(`/checkout/${orderId}`);
   const order = await getOrder(orderId);
   if (!order || order.kind !== "primary") notFound();
   if (order.status !== "pending") redirect(`/orders/${orderId}`);
 
-  const [items, user] = await Promise.all([getOrderItems(orderId), currentUser()]);
+  const items = await getOrderItems(orderId);
   const lines = items.map((i) => ({ ticketTypeId: i.ticketTypeId, name: i.name, quantity: i.quantity, holderNames: i.holderNames, holderEmails: i.holderEmails }));
 
   return (
@@ -36,7 +38,8 @@ export default async function CheckoutPage({ params }: { params: Promise<{ order
         <DetailsForm
           orderId={orderId}
           expiresAt={new Date(order.expiresAt).toISOString()}
-          defaultEmail={order.email ?? user?.email ?? ""}
+          accountEmail={user.email}
+          accountName={user.name ?? ""}
           items={lines}
           locked={!!order.checkoutUrl}
           summary={{

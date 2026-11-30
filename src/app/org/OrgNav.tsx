@@ -1,12 +1,13 @@
 import Link from "next/link";
 import PhotoUpload from "@/components/PhotoUpload";
+import Logo from "@/components/Logo";
 
 // Organiser top bar: sections on the left, "New event", and the organiser's photo with a small menu.
 export default function OrgNav({ current, name }: { current: "insights" | "create"; name: string }) {
   return (
     <header className="org-top">
       <div className="org-top-inner">
-        <Link href="/org/insights" className="brand">EPS <span className="muted" style={{ letterSpacing: "0.06em", fontWeight: 500 }}>Organiser</span></Link>
+        <Link href="/org/insights" className="brand row" style={{ gap: 10, flexWrap: "nowrap" }} aria-label="EPS Organiser home"><Logo size={36} /><span className="muted" style={{ letterSpacing: "0.06em", fontWeight: 500 }}>Organiser</span></Link>
         <nav aria-label="Organiser" className="org-tabs">
           <Link href="/org/insights" aria-current={current === "insights" ? "page" : undefined}>Insights</Link>
           <Link href="/org/events/new" aria-current={current === "create" ? "page" : undefined}>Create event</Link>

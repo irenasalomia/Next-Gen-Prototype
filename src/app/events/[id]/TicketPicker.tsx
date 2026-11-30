@@ -8,7 +8,7 @@ import { money, dynamicPrice } from "@/lib/money";
 type TicketType = { id: string; name: string; priceCents: number; basePriceCents: number; remaining: number; capacity: number; reserved: number; maxPerOrder: number };
 
 export default function TicketPicker(props: {
-  eventId: string; currency: string; dynamicPricing: boolean; types: TicketType[]; turnstileSiteKey?: string;
+  eventId: string; currency: string; dynamicPricing: boolean; types: TicketType[]; turnstileSiteKey?: string; signedIn: boolean;
 }) {
   const { eventId, currency, types, dynamicPricing, turnstileSiteKey } = props;
   const [qty, setQty] = useState<Record<string, number>>({});
@@ -87,9 +87,14 @@ export default function TicketPicker(props: {
         <strong style={{ fontSize: 26 }}>{money(total, currency)}</strong>
       </div>
       {turnstileSiteKey && <div ref={turnstileRef} className="cf-turnstile" data-sitekey={turnstileSiteKey} />}
-      <button type="button" className="btn block" disabled={busy || count === 0} onClick={start}>
-        {busy ? <><span className="spinner" aria-hidden="true" /> Holding your tickets…</> : "Continue"}
-      </button>
+      {props.signedIn ? (
+        <button type="button" className="btn block" disabled={busy || count === 0} onClick={start}>
+          {busy ? <><span className="spinner" aria-hidden="true" /> Holding your tickets…</> : "Continue"}
+        </button>
+      ) : (
+        // Sign in first, so the 10-minute hold doesn't tick away while you do.
+        <a className="btn block" href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`}>Sign in to buy</a>
+      )}
       {error && <p className="error" role="alert" style={{ margin: 0 }}>{error}</p>}
     </div>
   );

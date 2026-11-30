@@ -5,6 +5,9 @@ import { holdRequestSchema } from "@/lib/validation";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { reserveTickets, expireHolds } from "@/lib/inventory";
+import { openDueSales } from "@/lib/fan";
+import { mayBuy } from "@/lib/queue";
+import { currentUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +31,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Please complete the verification and try again." }, { status: 403 });
   }
 
+  await openDueSales(body.eventId); // first buyer after the on-sale time opens the drop
+  // Queued drops: only fans whose turn it is can hold tickets.
+  const user = await currentUser();
+  if (!(await mayBuy(body.eventId, user && !user.isOrganiser ? user.id : null))) {
+    return NextResponse.json({ error: "It's not your turn yet. Join the queue and we'll let you in." }, { status: 403 });
+  }
   let result = await reserveTickets(body.eventId, body.idempotencyKey, body.items, "web");
   // Sold out? Expired holds may still be counted: free them and try once more.
   if (!result.ok && result.reason === "SOLD_OUT" && (await expireHolds()) > 0) {

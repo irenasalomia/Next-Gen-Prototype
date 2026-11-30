@@ -11,14 +11,20 @@ import ResaleBuy from "./ResaleBuy";
 import { currentUser } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { AlertButton, LikeButton, ShareButton } from "@/components/EventActions";
+import { friendsGoingTo, openDueSales } from "@/lib/fan";
+import Countdown from "@/components/Countdown";
+import TurnTimer from "@/components/TurnTimer";
+import { queueStatus } from "@/lib/queue";
+import FriendsGoing from "@/components/FriendsGoing";
 
 export const dynamic = "force-dynamic";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
+  await openDueSales(id); // a ticket drop whose time has come opens now
   const event = await getEvent(id);
-  if (!event || event.status === "draft") notFound();
+  if (!event || event.status === "draft" || event.sandbox) notFound();
   const user = await currentUser();
   const { rows: [mine] } = await pool.query(
     `SELECT (SELECT count(*) FROM event_likes WHERE event_id = $1)::int AS likes,
@@ -26,6 +32,11 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             EXISTS (SELECT 1 FROM event_alerts WHERE event_id = $1 AND user_id = $2::uuid AND notified_at IS NULL) AS alerted`,
     [id, user && !user.isOrganiser ? user.id : null],
   );
+  const friends = user && !user.isOrganiser ? await friendsGoingTo(user.id, id) : [];
+  // Queued drops: your turn's end time, if it's your turn now.
+  const q = event.queueEnabled && event.status === "on_sale" && user && !user.isOrganiser ? await queueStatus(id, user.id) : null;
+  const turn = q?.state === "admitted" ? q.expiresAt : null;
+  const drop = event.status === "announced" && event.onsaleAt && new Date(event.onsaleAt).getTime() > Date.now() ? new Date(event.onsaleAt).toISOString() : null;
   const [cover, ...gallery] = event.photoIds;
   const heroImage = coverFor({ coverId: cover, coverUrl: event.coverUrl, category: event.category });
 
@@ -70,6 +81,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           <div className="row" style={{ justifyContent: "flex-start", gap: 8, marginBottom: 16 }}>
             <LikeButton eventId={event.id} liked={mine.liked} likes={mine.likes} />
             <ShareButton name={event.name} />
+            <FriendsGoing friends={friends} />
           </div>
           <div className="grid-2">
             <div className="card">
@@ -134,17 +146,30 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           <h2 className="display" style={{ marginTop: 0 }}>{event.status === "announced" ? "Coming soon" : "Choose your pass"}</h2>
           {event.status === "announced" ? (
             <div className="stack">
-              <p className="soft" style={{ margin: 0 }}>Tickets aren&apos;t on sale yet. We&apos;ll email you the moment they are.</p>
+              {drop && <Countdown to={drop} big />}
+              <p className="soft" style={{ margin: 0 }}>{drop ? "Tickets go on sale at this time. Ask for a reminder and we'll email you the moment they do." : "Tickets aren't on sale yet. We'll email you the moment they are."}</p>
+              {event.queueEnabled && drop && (
+                <a className="btn block" href={`/events/${event.id}/queue`}>Join the waiting room</a>
+              )}
               <AlertButton eventId={event.id} alerted={mine.alerted} block />
             </div>
+          ) : event.status === "on_sale" && event.queueEnabled && !turn ? (
+            <div className="stack">
+              <p className="soft" style={{ margin: 0 }}>Lots of fans are buying right now, so there&apos;s a queue. Everyone gets a fair turn and 10 minutes to buy.</p>
+              <a className="btn block" href={`/events/${event.id}/queue`}>Join the queue</a>
+            </div>
           ) : event.status === "on_sale" ? (
+            <>
+            {turn && <TurnTimer until={turn} />}
             <TicketPicker
+              signedIn={!!user && !user.isOrganiser}
               eventId={event.id}
               currency={event.currency}
               dynamicPricing={event.dynamicPricing}
               types={event.ticketTypes}
               turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
             />
+            </>
           ) : (
             <p className="muted">Sales for this event are closed.</p>
           )}

@@ -10,12 +10,15 @@ type Summary = { eventName: string; when: string; lines: { label: string; amount
 const HOLD_SECONDS = 600;
 
 export default function DetailsForm(props: {
-  orderId: string; expiresAt: string; defaultEmail: string; items: Item[]; locked: boolean; summary: Summary;
+  orderId: string; expiresAt: string; accountEmail: string; accountName: string; items: Item[]; locked: boolean; summary: Summary;
 }) {
   const { orderId, expiresAt, items, summary, locked } = props;
-  const [email, setEmail] = useState(props.defaultEmail);
+  // Tickets and the receipt go to the signed-in account. Names and emails are only asked for
+  // tickets that go to someone else.
+  const email = props.accountEmail;
+  const [myName, setMyName] = useState(props.accountName);
   const [split, setSplit] = useState(items.some((i) => i.holderEmails.length > 0));
-  const [names, setNames] = useState<string[][]>(items.map((i) => Array.from({ length: i.quantity }, (_, k) => i.holderNames[k] ?? "")));
+  const [names, setNames] = useState<string[][]>(items.map((i, a) => Array.from({ length: i.quantity }, (_, k) => i.holderNames[k] ?? (a === 0 && k === 0 ? props.accountName : ""))));
   const [emails, setEmails] = useState<string[][]>(items.map((i) => Array.from({ length: i.quantity }, (_, k) => i.holderEmails[k] ?? "")));
   const [left, setLeft] = useState(() => Math.max(0, Math.round((Date.parse(expiresAt) - Date.now()) / 1000)));
   const [busy, setBusy] = useState(false);
@@ -33,7 +36,7 @@ export default function DetailsForm(props: {
   const delivery = useMemo(() => {
     const groups = new Map<string, number>();
     items.forEach((it, i) => names[i].forEach((_, k) => {
-      const to = ((split ? emails[i][k] || email : email) || "[email missing]").trim().toLowerCase();
+      const to = (split ? emails[i][k] || email : email).trim().toLowerCase();
       groups.set(to, (groups.get(to) ?? 0) + 1);
     }));
     return [...groups.entries()];
@@ -56,7 +59,7 @@ export default function DetailsForm(props: {
           split,
           items: items.map((it, i) => ({
             ticketTypeId: it.ticketTypeId,
-            holderNames: names[i].map((n) => n.trim()),
+            holderNames: split ? names[i].map((n) => n.trim()) : names[i].map(() => myName.trim()),
             holderEmails: split ? emails[i].map((m, k) => (m.trim() || email).toLowerCase()) : undefined,
           })),
         }),
@@ -74,20 +77,29 @@ export default function DetailsForm(props: {
   return (
     <form onSubmit={submit} className="split">
       <div className="main stack" style={{ gap: 16 }}>
-        <div className="card" style={{ maxWidth: 640 }}>
-          <label className="field" htmlFor="buyer-email">Your email (receipt goes here)</label>
-          <input id="buyer-email" className="input" type="email" required autoComplete="email" disabled={locked} value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
+        <p className="soft" style={{ margin: 0 }}>Signed in as <strong style={{ color: "var(--text)" }}>{email}</strong>. Your receipt and tickets go there.</p>
 
         <h2 className="display" style={{ margin: "16px 0 0" }}>Who's going?</h2>
-        <p className="muted" style={{ margin: 0 }}>Each ticket carries one name, checked at the gate. Plans change? You can transfer a ticket later.</p>
-
         <div role="radiogroup" aria-label="Where should the tickets go?" className="segmented" style={{ alignSelf: "flex-start" }}>
-          <button type="button" role="radio" aria-checked={!split} disabled={locked} onClick={() => setSplit(false)}>All to my email</button>
-          <button type="button" role="radio" aria-checked={split} disabled={locked} onClick={() => setSplit(true)}>Send to each person</button>
+          <button type="button" role="radio" aria-checked={!split} disabled={locked} onClick={() => setSplit(false)}>All to me</button>
+          <button type="button" role="radio" aria-checked={split} disabled={locked} onClick={() => setSplit(true)}>Share with friends</button>
         </div>
 
-        {items.map((it, i) =>
+        {!split && (
+          props.accountName ? (
+            <p className="muted" style={{ margin: 0 }}>
+              {items.reduce((a, it) => a + it.quantity, 0) === 1 ? "Your ticket is" : "All tickets are"} in your name, {props.accountName}. You can transfer any of them to a friend later.
+            </p>
+          ) : (
+            <div className="card" style={{ maxWidth: 640 }}>
+              <label className="field" htmlFor="my-name">Your full name (checked at the gate)</label>
+              <input id="my-name" className="input" required minLength={2} maxLength={80} autoComplete="name" disabled={locked} value={myName} onChange={(e) => setMyName(e.target.value)} />
+            </div>
+          )
+        )}
+        {split && <p className="muted" style={{ margin: 0 }}>Each ticket carries one name, checked at the gate. Leave an email empty to keep that ticket with you.</p>}
+
+        {split && items.map((it, i) =>
           names[i].map((name, k) => {
             n += 1;
             const id = `${it.ticketTypeId}-${k}`;

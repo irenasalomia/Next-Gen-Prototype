@@ -6,6 +6,8 @@ import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { getOrder, setOrderDetails } from "@/lib/inventory";
 import { startPayment, PaymentSetupError } from "@/lib/checkout";
 import { appUrl } from "@/lib/mail";
+import { currentUser } from "@/lib/auth";
+import { pool } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +31,13 @@ async function handle(req: Request, params: Promise<{ id: string }>) {
   }
   const parsed = detailsSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Please check the details." }, { status: 400 });
-  const d = parsed.data;
+  const user = await currentUser();
+  if (!user || user.isOrganiser) return NextResponse.json({ error: "Please sign in to buy tickets." }, { status: 401 });
+  // The receipt and any ticket without its own email go to the signed-in account.
+  const d = { ...parsed.data, email: user.email };
+  if (!user.name && !d.split) {
+    await pool.query(`UPDATE users SET name = $2 WHERE id = $1 AND name IS NULL`, [user.id, d.items[0].holderNames[0]]);
+  }
 
   const order = await getOrder(id);
   if (!order || order.kind !== "primary") return NextResponse.json({ error: "Unknown order" }, { status: 404 });

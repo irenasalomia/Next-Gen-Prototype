@@ -1,6 +1,7 @@
 // POST /api/auth/verify — checks the code, creates the account if needed, signs in.
 // New organisers can add their EPS organiser code here; they can also add it later.
 import { NextResponse } from "next/server";
+import { claimFriendInvites } from "@/lib/fan";
 import { pool } from "@/lib/db";
 import { loginVerifySchema } from "@/lib/validation";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
@@ -52,6 +53,8 @@ export async function POST(req: Request) {
     }
 
     const token = createToken("u", encodeUser({ id: user.id, email: user.email, name: user.name, isOrganiser: user.is_organiser, verified }), USER_TTL_SECONDS);
+    // Friend invites sent to this email become requests now that they have an account.
+    if (!user.is_organiser) await claimFriendInvites(user.id, user.email);
     // New fans pick their artists next.
     const res = NextResponse.json({ ok: true, verified, codeProblem, onboard: !user.is_organiser && user.needs_onboarding === true });
     res.cookies.set(USER_COOKIE, token, cookieOptions(USER_TTL_SECONDS));

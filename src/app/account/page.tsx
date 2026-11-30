@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireFan } from "@/lib/auth";
 import { walletTickets } from "@/lib/inventory";
-import { artists, favouriteEvents, history } from "@/lib/fan";
+import { artists, favouriteEvents, friendsOverview, history } from "@/lib/fan";
+import FriendsPanel from "./FriendsPanel";
 import { ticketKey } from "@/lib/qr";
 import { money } from "@/lib/money";
 import { eventDate } from "@/lib/dates";
@@ -16,7 +17,7 @@ import WalletClient, { type WalletItem } from "./WalletClient";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My account", robots: { index: false } };
 
-const TABS = [["wallet", "My wallet"], ["favourites", "My favourites"], ["history", "My history"]] as const;
+const TABS = [["wallet", "My wallet"], ["friends", "Friends"], ["favourites", "My favourites"], ["history", "My history"]] as const;
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const user = await requireFan("/account");
@@ -25,8 +26,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const secret = process.env.QR_SECRET;
   if (!secret) throw new Error("QR_SECRET is not set");
 
-  const [tickets, past, favs, artistList] = await Promise.all([
-    walletTickets(user.email), history(user.id, user.email), favouriteEvents(user.id), artists(user.id),
+  const [tickets, past, favs, artistList, social] = await Promise.all([
+    walletTickets(user.email), history(user.id, user.email), favouriteEvents(user.id), artists(user.id), friendsOverview(user.id),
   ]);
   const mine = tickets.filter((x) => x.mine && x.status !== "used" && new Date(x.startsAt).getTime() > Date.now() - 24 * 3600_000);
   const forOthers = tickets.filter((x) => !x.mine);
@@ -57,13 +58,15 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <dl className="stat-strip">
             <div><dt>Upcoming</dt><dd>{mine.length}</dd></div>
             <div><dt>Events seen</dt><dd>{past.length}</dd></div>
-            <div><dt>Artists</dt><dd>{followed.length}</dd></div>
+            <div><dt>Friends</dt><dd>{social.friends.length}</dd></div>
           </dl>
         </section>
 
         <nav aria-label="My account" className="underline-tabs">
           {TABS.map(([id, label]) => (
-            <Link key={id} href={id === "wallet" ? "/account" : `/account?tab=${id}`} aria-current={tab === id ? "page" : undefined}>{label}</Link>
+            <Link key={id} href={id === "wallet" ? "/account" : `/account?tab=${id}`} aria-current={tab === id ? "page" : undefined}>
+              {label}{id === "friends" && social.incoming.length > 0 && <span className="count-dot">{social.incoming.length}</span>}
+            </Link>
           ))}
         </nav>
 
@@ -92,6 +95,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             )}
           </>
         )}
+
+        {tab === "friends" && <FriendsPanel {...social} />}
 
         {tab === "favourites" && (
           <div className="stack" style={{ gap: 28 }}>

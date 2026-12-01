@@ -6,15 +6,17 @@ import { coverFor } from "@/lib/photos";
 import { AlertButton, LikeButton } from "./EventActions";
 import Countdown from "./Countdown";
 import FriendsGoing from "./FriendsGoing";
+import { monthsIn, tr, type Lang } from "@/lib/i18n";
 
-export function becauseLine(names: string[]) {
+export function becauseLine(names: string[], lang: Lang = "en") {
   if (names.length === 0) return null;
-  if (names.length <= 3) return `Because you follow ${names.slice(0, -1).join(", ")}${names.length > 1 ? " and " : ""}${names[names.length - 1]}`;
-  return `Because you follow ${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  const and = tr(lang, " and ");
+  if (names.length <= 3) return tr(lang, "Because you follow {list}", { list: `${names.slice(0, -1).join(", ")}${names.length > 1 ? and : ""}${names[names.length - 1]}` });
+  return tr(lang, "Because you follow {list} and {n} more", { list: names.slice(0, 2).join(", "), n: names.length - 2 });
 }
 
-export function when(e: { dateLabel: string | null; startsAt: Date }) {
-  return e.dateLabel ?? eventDate(e.startsAt);
+export function when(e: { dateLabel: string | null; startsAt: Date }, lang: Lang = "en") {
+  return e.dateLabel ? monthsIn(e.dateLabel, lang) : eventDate(e.startsAt, lang);
 }
 
 /** The picture area: a festival's logo on its brand colour, or the event photo. */

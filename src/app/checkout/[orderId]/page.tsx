@@ -7,11 +7,13 @@ import { money } from "@/lib/money";
 import { eventDate } from "@/lib/dates";
 import SiteHeader, { SiteFooter } from "@/components/SiteHeader";
 import DetailsForm from "./DetailsForm";
+import { getT } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your details", robots: { index: false } };
 
 export default async function CheckoutPage({ params }: { params: Promise<{ orderId: string }> }) {
+  const { t, lang } = await getT();
   const { orderId } = await params;
   if (!isUuid(orderId)) notFound();
   // Buying needs an account: tickets and the receipt go to the signed-in email.
@@ -27,13 +29,13 @@ export default async function CheckoutPage({ params }: { params: Promise<{ order
     <>
       <SiteHeader />
       <main className="wrap page">
-        <ol aria-label="Checkout steps" className="row small" style={{ listStyle: "none", padding: 0, margin: "0 0 8px", justifyContent: "flex-start", gap: 20, fontWeight: 600 }}>
-          <li className="muted">1 Tickets</li>
-          <li aria-current="step" style={{ color: "var(--accent)" }}>2 Details</li>
-          <li className="muted">3 Payment</li>
+        <ol aria-label={t("Checkout steps")} className="row small" style={{ listStyle: "none", padding: 0, margin: "0 0 8px", justifyContent: "flex-start", gap: 20, fontWeight: 600 }}>
+          <li className="muted">1 {t("Tickets")}</li>
+          <li aria-current="step" style={{ color: "var(--accent)" }}>2 {t("Details")}</li>
+          <li className="muted">3 {t("Payment")}</li>
         </ol>
-        <Link href={`/events/${order.eventId}`} className="small" style={{ fontWeight: 700 }}>← Change tickets</Link>
-        <h1 className="display">Your details</h1>
+        <Link href={`/events/${order.eventId}`} className="small" style={{ fontWeight: 700 }}>{t("← Change tickets")}</Link>
+        <h1 className="display">{t("Your details")}</h1>
 
         <DetailsForm
           orderId={orderId}
@@ -44,7 +46,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ order
           locked={!!order.checkoutUrl}
           summary={{
             eventName: order.eventName,
-            when: `${eventDate(order.startsAt)} · ${order.venue}`,
+            when: `${eventDate(order.startsAt, lang)} · ${order.venue}`,
             lines: items.map((i) => ({ label: `${i.name} × ${i.quantity}`, amount: money(i.unitPriceCents * i.quantity, order.currency) })),
             total: money(order.totalCents, order.currency),
             free: order.totalCents === 0,

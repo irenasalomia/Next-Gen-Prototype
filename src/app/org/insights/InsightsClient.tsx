@@ -214,7 +214,7 @@ export default function InsightsClient({ events, selectedId }: { events: Ev[]; s
               <label htmlFor="onsale" style={{ fontWeight: 600 }}>Goes on sale at</label>
               <span className="small muted">Fans see a countdown. At this time it opens by itself and everyone waiting is emailed.</span>
             </div>
-            <input id="onsale" type="datetime-local" className="input" style={{ width: "auto", minHeight: 40, borderRadius: 10 }}
+            <input id="onsale" type="datetime-local" className="input" style={{ width: "auto", minHeight: 40 }}
               defaultValue={settings.onsaleAt ? toLocalInput(settings.onsaleAt) : ""}
               onChange={(e) => { const v = (e.target as HTMLInputElement).value; saveSetting({ onsaleAt: v ? new Date(v).toISOString() : null }); }} />
           </div>

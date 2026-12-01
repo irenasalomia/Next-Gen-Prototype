@@ -3,10 +3,12 @@
 import { useMemo, useState } from "react";
 import type { Artist } from "@/lib/fan";
 import Avatar from "@/components/Avatar";
+import { useT } from "@/components/LangProvider";
 
 type Festival = { id: string; name: string; on: boolean };
 
 export default function ArtistPicker({ artists, festivals, next, editing }: { artists: Artist[]; festivals: Festival[]; next: string; editing: boolean }) {
+  const { t } = useT();
   const [picked, setPicked] = useState<Set<string>>(() => new Set(artists.filter((a) => a.followed).map((a) => a.id)));
   const [fests, setFests] = useState<Set<string>>(() => new Set(festivals.filter((f) => f.on).map((f) => f.id)));
   const [q, setQ] = useState("");
@@ -15,8 +17,8 @@ export default function ArtistPicker({ artists, festivals, next, editing }: { ar
 
   const shown = useMemo(() => artists.filter((a) => !q.trim() || a.name.toLowerCase().includes(q.trim().toLowerCase())), [artists, q]);
   const groups: [string, Artist[]][] = [
-    ["From Romania", shown.filter((a) => a.origin === "ro")],
-    ["Played Beach, Please! and NIBIRU", shown.filter((a) => a.origin === "intl")],
+    [t("From Romania"), shown.filter((a) => a.origin === "ro")],
+    [t("Played Beach, Please! and NIBIRU"), shown.filter((a) => a.origin === "intl")],
   ];
   const toggle = (set: Set<string>, id: string) => { const s = new Set(set); if (s.has(id)) s.delete(id); else s.add(id); return s; };
   const ready = picked.size >= 3 || editing;
@@ -28,7 +30,7 @@ export default function ArtistPicker({ artists, festivals, next, editing }: { ar
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(skip ? { artistIds: [], series: [] } : { artistIds: [...picked], series: [...fests] }),
       });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "Couldn't save. Please try again.");
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? t("Couldn't save. Please try again."));
       window.location.href = next;
     } catch (err) {
       setError((err as Error).message);
@@ -39,8 +41,8 @@ export default function ArtistPicker({ artists, festivals, next, editing }: { ar
   return (
     <div className="stack" style={{ gap: 24, paddingBottom: 96 }}>
       <div>
-        <label htmlFor="aq" className="sr-only">Search artists</label>
-        <input id="aq" type="search" className="input" placeholder="Search artists" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 420, borderRadius: 999 }} />
+        <label htmlFor="aq" className="sr-only">{t("Search artists")}</label>
+        <input id="aq" type="search" className="input" placeholder={t("Search artists")} value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 420 }} />
       </div>
 
       {groups.map(([title, list]) => list.length > 0 && (
@@ -68,8 +70,8 @@ export default function ArtistPicker({ artists, festivals, next, editing }: { ar
         </section>
       ))}
 
-      <section aria-label="Festivals" className="stack">
-        <h2 className="small muted" style={{ margin: 0, fontWeight: 800, letterSpacing: "0.06em" }}>ALSO FOLLOW</h2>
+      <section aria-label={t("Festivals")} className="stack">
+        <h2 className="small muted" style={{ margin: 0, fontWeight: 800, letterSpacing: "0.06em" }}>{t("ALSO FOLLOW")}</h2>
         <div className="row" style={{ justifyContent: "flex-start" }}>
           {festivals.map((f) => (
             <button key={f.id} type="button" className="chip" aria-pressed={fests.has(f.id)} onClick={() => setFests((s) => toggle(s, f.id))} style={{ minHeight: 48, padding: "0 22px" }}>{f.name}</button>
@@ -81,9 +83,9 @@ export default function ArtistPicker({ artists, festivals, next, editing }: { ar
         <div className="wrap row" style={{ maxWidth: 960 }}>
           <span className="soft"><strong style={{ color: "var(--text)" }}>{picked.size}</strong> selected</span>
           <div className="row" style={{ gap: 8 }}>
-            {!editing && <button type="button" className="btn small ghost" disabled={busy} onClick={() => save(true)}>Skip</button>}
+            {!editing && <button type="button" className="btn small ghost" disabled={busy} onClick={() => save(true)}>{t("Skip")}</button>}
             <button type="button" className="btn" disabled={busy || !ready} onClick={() => save()}>
-              {busy ? "Saving…" : editing ? "Save" : ready ? "Continue" : `Pick ${3 - picked.size} more`}
+              {busy ? t("Saving…") : editing ? t("Save") : ready ? t("Continue") : t("Pick {n} more", { n: 3 - picked.size })}
             </button>
           </div>
         </div>

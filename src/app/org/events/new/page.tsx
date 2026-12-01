@@ -14,7 +14,7 @@ export default async function NewEventPage() {
       <main className="org-main">
         {user.verified ? (
           <>
-            <h1 className="display" style={{ margin: "0 0 4px", fontSize: "clamp(36px, 5vw, 56px)" }}>Create an event</h1>
+            <h1 className="display" style={{ margin: "0 0 4px", fontSize: "clamp(30px, 4vw, 44px)" }}>Create an event</h1>
             <p className="muted" style={{ margin: "0 0 20px" }}>Four short steps. Most events are live in under two minutes.</p>
             <CreateEventForm />
           </>

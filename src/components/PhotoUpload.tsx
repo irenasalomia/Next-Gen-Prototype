@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useT } from "@/components/LangProvider";
 
 // Profile photo: the browser shrinks it to 512px before upload, then every <img src="/api/me/photo"> refreshes.
 async function shrink(file: File): Promise<Blob> {
@@ -14,6 +15,7 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 export default function PhotoUpload({ size = 88, label = "Change profile photo" }: { size?: number; label?: string }) {
+  const { t } = useT();
   const input = useRef<HTMLInputElement>(null);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -26,7 +28,7 @@ export default function PhotoUpload({ size = 88, label = "Change profile photo" 
       form.append("photo", await shrink(file), "photo.jpg");
       const res = await fetch("/api/me/photo", { method: "POST", body: form });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "Upload failed.");
+      if (!res.ok) throw new Error(data.error ?? t("Upload failed."));
       const v = Date.now();
       setVersion(v);
       // Refresh every other copy on the page (header avatar).
@@ -42,7 +44,7 @@ export default function PhotoUpload({ size = 88, label = "Change profile photo" 
     <div className="stack" style={{ gap: 6, alignItems: "flex-start" }}>
       <div className="photo-edit" style={{ width: size, height: size }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img data-me-photo src={`/api/me/photo${version ? `?v=${version}` : ""}`} alt="Your profile photo" width={size} height={size} />
+        <img data-me-photo src={`/api/me/photo${version ? `?v=${version}` : ""}`} alt={t("Your profile photo")} width={size} height={size} />
         <button type="button" aria-label={label} disabled={busy} onClick={() => input.current?.click()}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
         </button>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { liveCode, STEP_SECONDS } from "@/lib/live-code";
 import TicketActions from "./TicketActions";
+import { useT } from "@/components/LangProvider";
 
 export type WalletItem = {
   id: string; eventName: string; typeName: string; holderName: string; when: string; venue: string; status: string;
@@ -19,6 +20,7 @@ const STATUS_NOTE: Record<string, string> = {
 };
 
 export default function WalletClient({ tickets }: { tickets: WalletItem[] }) {
+  const { t: tt } = useT();
   const [selected, setSelected] = useState(tickets[0]?.id ?? null);
   const t = tickets.find((x) => x.id === selected) ?? null;
   return (
@@ -32,10 +34,10 @@ export default function WalletClient({ tickets }: { tickets: WalletItem[] }) {
               <span className="badge">{x.typeName}</span>
             </span>
             <span className="wallet-info">
-              <span className="small muted label">NAME ON TICKET</span>
+              <span className="small muted label">{tt("NAME ON TICKET")}</span>
               <strong>{x.holderName}</strong>
               <span className="small soft">{x.when}</span>
-              <span className={`small ${STATUS_NOTE[x.status] ? "muted" : "lime"}`}>{STATUS_NOTE[x.status] ?? (x.id === selected ? "Showing live code" : "Show live code")}</span>
+              <span className={`small ${STATUS_NOTE[x.status] ? "muted" : "lime"}`}>{(STATUS_NOTE[x.status] && tt(STATUS_NOTE[x.status])) ?? (x.id === selected ? tt("Showing live code") : tt("Show live code"))}</span>
             </span>
           </button>
         ))}
@@ -46,6 +48,7 @@ export default function WalletClient({ tickets }: { tickets: WalletItem[] }) {
 }
 
 function LivePanel({ t }: { t: WalletItem }) {
+  const { t: tt, lang } = useT();
   const [now, setNow] = useState(() => Date.now());
   const [svg, setSvg] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -68,7 +71,7 @@ function LivePanel({ t }: { t: WalletItem }) {
     return () => { live = false; };
   }, [t.id, t.key, t.status, window_]);
 
-  const clock = useMemo(() => new Date(now).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }), [now]);
+  const clock = useMemo(() => new Date(now).toLocaleTimeString(lang === "ro" ? "ro-RO" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }), [now, lang]);
 
   return (
     <aside className="live-panel" aria-label={`Live ticket for ${t.holderName}`} style={{ ["--brand" as string]: t.brandColor ?? "var(--accent)" }}>
@@ -79,20 +82,20 @@ function LivePanel({ t }: { t: WalletItem }) {
       <div className="live-body">
         <div className="row" style={{ alignItems: "baseline" }}>
           <strong style={{ fontSize: 20 }}>{t.holderName}</strong>
-          <span className="live-clock" aria-label="Live clock">{clock}</span>
+          <span className="live-clock" aria-label={tt("Live clock")}>{clock}</span>
         </div>
         {t.status === "valid" ? (
           <>
-            <div className="live-qr" role="img" aria-label="Entry code. It changes every 10 seconds.">
+            <div className="live-qr" role="img" aria-label={tt("Entry code. It changes every 10 seconds.")}>
               {/* The SVG is made on this device by the qrcode library from our own code string. */}
-              {svg ? <div dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="qr-wait">{failed ? "This browser can't make the code. Try Chrome or Safari." : "Loading code…"}</div>}
+              {svg ? <div dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="qr-wait">{failed ? tt("This browser can't make the code. Try Chrome or Safari.") : tt("Loading code…")}</div>}
               <span className="sweep" aria-hidden="true" />
             </div>
             <div className="countdown" aria-hidden="true"><span style={{ width: `${(secondsLeft / STEP_SECONDS) * 100}%` }} /></div>
-            <p className="small soft" style={{ margin: 0, textAlign: "center" }}>New code in {secondsLeft}s · a screenshot won&apos;t get in</p>
+            <p className="small soft" style={{ margin: 0, textAlign: "center" }}>{tt("New code in")}{" "}{secondsLeft}s · a screenshot won&apos;t get in</p>
           </>
         ) : (
-          <p className="notice" style={{ margin: 0 }}>{STATUS_NOTE[t.status] ?? "This ticket can't be used right now."}</p>
+          <p className="notice" style={{ margin: 0 }}>{(STATUS_NOTE[t.status] && tt(STATUS_NOTE[t.status])) ?? tt("This ticket can't be used right now.")}</p>
         )}
         <p className="small muted" style={{ margin: 0 }}>{t.when} · {t.venue} · <span className="mono">{t.ref}</span></p>
       </div>

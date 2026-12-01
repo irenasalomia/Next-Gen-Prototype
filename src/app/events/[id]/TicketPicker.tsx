@@ -4,12 +4,14 @@ import { readJson } from "@/lib/http";
 import { useRef, useState } from "react";
 import Script from "next/script";
 import { money, dynamicPrice } from "@/lib/money";
+import { useT } from "@/components/LangProvider";
 
 type TicketType = { id: string; name: string; priceCents: number; basePriceCents: number; remaining: number; capacity: number; reserved: number; maxPerOrder: number };
 
 export default function TicketPicker(props: {
   eventId: string; currency: string; dynamicPricing: boolean; types: TicketType[]; turnstileSiteKey?: string; signedIn: boolean;
 }) {
+  const { t: tt } = useT();
   const { eventId, currency, types, dynamicPricing, turnstileSiteKey } = props;
   const [qty, setQty] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
@@ -37,7 +39,7 @@ export default function TicketPicker(props: {
         body: JSON.stringify({ eventId, items, idempotencyKey: lastKey.current.key, turnstileToken: token || undefined }),
       });
       const data = await readJson(res);
-      if (!res.ok) throw new Error(data.error ?? "Something went wrong. Please try again.");
+      if (!res.ok) throw new Error(data.error ?? tt("Something went wrong. Please try again."));
       window.location.href = `/checkout/${data.orderId}`;
     } catch (err) {
       setError((err as Error).message);
@@ -49,7 +51,7 @@ export default function TicketPicker(props: {
   return (
     <div className="stack">
       {turnstileSiteKey && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />}
-      <p className="small muted" style={{ margin: 0 }}>No booking fees. Held for 10 minutes while you add names and pay.</p>
+      <p className="small muted" style={{ margin: 0 }}>{tt("No booking fees. Held for 10 minutes while you add names and pay.")}</p>
       {types.map((t) => {
         const n = qty[t.id] ?? 0;
         const max = Math.min(t.maxPerOrder, t.remaining);
@@ -62,15 +64,15 @@ export default function TicketPicker(props: {
               <div className="stack" style={{ gap: 3, minWidth: 0 }}>
                 <div className="row" style={{ justifyContent: "flex-start", gap: 8 }}>
                   <strong>{t.name}</strong>
-                  {t.remaining > 0 && t.remaining / t.capacity < 0.1 && <span className="badge amber">FEW LEFT</span>}
+                  {t.remaining > 0 && t.remaining / t.capacity < 0.1 && <span className="badge amber">{tt("FEW LEFT")}</span>}
                 </div>
-                <strong style={{ fontSize: 18 }}>{t.priceCents === 0 ? "Free" : money(t.priceCents, currency)}</strong>
+                <strong style={{ fontSize: 18 }}>{t.priceCents === 0 ? tt("Free") : money(t.priceCents, currency)}</strong>
                 {dynamicPricing && next !== null && next > t.priceCents && t.remaining > 0 && (
-                  <span className="small muted">Goes up to {money(next, currency)} as it sells</span>
+                  <span className="small muted">{tt("Goes up to {price} as it sells", { price: money(next, currency) })}</span>
                 )}
               </div>
               {t.remaining <= 0 ? (
-                <span className="badge line">SOLD OUT</span>
+                <span className="badge line">{tt("SOLD OUT")}</span>
               ) : (
                 <div className="stepper">
                   <button type="button" aria-label={`One fewer ${t.name}`} disabled={n === 0} onClick={() => setQty({ ...qty, [t.id]: n - 1 })}>−</button>
@@ -89,11 +91,11 @@ export default function TicketPicker(props: {
       {turnstileSiteKey && <div ref={turnstileRef} className="cf-turnstile" data-sitekey={turnstileSiteKey} />}
       {props.signedIn ? (
         <button type="button" className="btn block" disabled={busy || count === 0} onClick={start}>
-          {busy ? <><span className="spinner" aria-hidden="true" /> Holding your tickets…</> : "Continue"}
+          {busy ? <><span className="spinner" aria-hidden="true" />{" "}{tt("Holding your tickets…")}</> : "Continue"}
         </button>
       ) : (
         // Sign in first, so the 10-minute hold doesn't tick away while you do.
-        <a className="btn block" href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`}>Sign in to buy</a>
+        <a className="btn block" href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`}>{tt("Sign in to buy")}</a>
       )}
       {error && <p className="error" role="alert" style={{ margin: 0 }}>{error}</p>}
     </div>

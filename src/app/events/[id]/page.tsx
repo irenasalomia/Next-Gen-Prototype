@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { getEvent } from "@/lib/inventory";
 import { isUuid } from "@/lib/db";
 import { money } from "@/lib/money";
-import { eventDate } from "@/lib/dates";
 import SiteHeader, { SiteFooter } from "@/components/SiteHeader";
 import { coverFor } from "@/lib/photos";
 import TicketPicker from "./TicketPicker";
@@ -16,10 +15,13 @@ import Countdown from "@/components/Countdown";
 import TurnTimer from "@/components/TurnTimer";
 import { queueStatus } from "@/lib/queue";
 import FriendsGoing from "@/components/FriendsGoing";
+import { getT } from "@/lib/i18n-server";
+import { when } from "@/components/FeedCard";
 
 export const dynamic = "force-dynamic";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
+  const { t, lang } = await getT();
   const { id } = await params;
   if (!isUuid(id)) notFound();
   await openDueSales(id); // a ticket drop whose time has come opens now
@@ -42,21 +44,21 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
   const faqs: [string, string][] = [
     [
-      "Can I transfer a ticket?",
+      t("Can I transfer a ticket?"),
       event.allowTransfers
-        ? "Yes, free, from your ticket wallet. The new owner gets a ticket in their name and your QR code stops working."
-        : "No. The organiser has turned transfers off for this event, so each ticket stays with the person named on it.",
+        ? t("Yes, free, from your ticket wallet. The new owner gets a ticket in their name and your QR code stops working.")
+        : t("No. The organiser has turned transfers off for this event, so each ticket stays with the person named on it."),
     ],
     [
-      "Can I resell a ticket?",
+      t("Can I resell a ticket?"),
       event.allowResale
-        ? "Yes, only here and never above the price you paid. Fans buying from you get a fresh ticket in their name."
-        : "Resale isn't available for this event.",
+        ? t("Yes, only here and never above the price you paid. Fans buying from you get a fresh ticket in their name.")
+        : t("Resale isn't available for this event."),
     ],
-    ["What do I need at the gate?", "The live code in your account on your phone. It changes every 10 seconds, so screenshots and printouts won't get in. Each ticket works once."],
+    [t("What do I need at the gate?"), t("The live code in your account on your phone. It changes every 10 seconds, so screenshots and printouts won't get in. Each ticket works once.")],
   ];
   if (event.dynamicPricing) {
-    faqs.push(["Why might the price change?", "Prices step up as each ticket type sells: +10% once half are gone and +20% from 80%. Buying early always costs less."]);
+    faqs.push([t("Why might the price change?"), t("Prices step up as each ticket type sells: +10% once half are gone and +20% from 80%. Buying early always costs less.")]);
   }
 
   return (
@@ -67,9 +69,9 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {event.logoUrl && <img src={event.logoUrl} alt={`${event.name} logo`} className="hero-logo" />}
         <div className="wrap" style={{ paddingTop: 24, paddingBottom: 40, minHeight: "clamp(260px, 42vh, 460px)", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 32 }}>
-          <Link href="/" className="btn small dark" style={{ alignSelf: "flex-start" }}>← All events</Link>
+          <Link href="/" className="btn small dark" style={{ alignSelf: "flex-start" }}>{t("← All events")}</Link>
           <div className="stack" style={{ gap: 8 }}>
-            <span className="badge" style={{ alignSelf: "flex-start", background: "var(--accent)", color: "var(--accent-ink)" }}>{event.category.toUpperCase()}</span>
+            <span className="badge" style={{ alignSelf: "flex-start", background: "var(--accent)", color: "var(--accent-ink)" }}>{t(event.category).toUpperCase()}</span>
             <h1 className={`display${event.logoUrl ? " sr-only" : ""}`} style={{ fontSize: "clamp(40px, 7vw, 96px)", margin: 0, maxWidth: 1000 }}>{event.name}</h1>
           </div>
         </div>
@@ -81,15 +83,15 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           <div className="row" style={{ justifyContent: "flex-start", gap: 8, marginBottom: 16 }}>
             <LikeButton eventId={event.id} liked={mine.liked} likes={mine.likes} />
             <ShareButton name={event.name} />
-            <FriendsGoing friends={friends} />
+            <FriendsGoing friends={friends} lang={lang} />
           </div>
           <div className="grid-2">
             <div className="card">
-              <span className="small muted">WHEN</span>
-              <div style={{ fontWeight: 700, marginTop: 4 }}>{event.dateLabel ?? eventDate(event.startsAt)}</div>
+              <span className="small muted">{t("WHEN")}</span>
+              <div style={{ fontWeight: 700, marginTop: 4 }}>{when(event, lang)}</div>
             </div>
             <div className="card">
-              <span className="small muted">WHERE</span>
+              <span className="small muted">{t("WHERE")}</span>
               <div style={{ fontWeight: 700, marginTop: 4 }}>{event.venue}</div>
               {event.city && <div className="small muted">{event.city}</div>}
             </div>
@@ -97,18 +99,18 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
           {event.description && (
             <>
-              <h2 className="display">About</h2>
+              <h2 className="display">{t("About")}</h2>
               <p className="soft" style={{ fontSize: 17, lineHeight: 1.6, maxWidth: 680, whiteSpace: "pre-line" }}>{event.description}</p>
             </>
           )}
 
           {gallery.length > 0 && (
             <>
-              <h2 className="display">Photos</h2>
+              <h2 className="display">{t("Photos")}</h2>
               <div className="grid-cards" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))" }}>
                 {gallery.map((p, i) => (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={p} src={`/api/photos/${p}`} alt={`${event.name}, photo ${i + 2}`} loading="lazy" style={{ width: "100%", height: 160, objectFit: "cover", borderRadius: 16 }} />
+                  <img key={p} src={`/api/photos/${p}`} alt={`${event.name}, ${i + 2}`} loading="lazy" style={{ width: "100%", height: 160, objectFit: "cover", borderRadius: 3, border: "2px solid var(--line-2)" }} />
                 ))}
               </div>
             </>
@@ -116,10 +118,10 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
           {event.allowResale && (
             <>
-              <h2 className="display">Fan resale</h2>
-              <p className="muted small">Tickets from fans who can't go. Never above the price they paid; you get a new ticket in your name.</p>
+              <h2 className="display">{t("Fan resale")}</h2>
+              <p className="muted small">{t("Tickets from fans who can't go. Never above the price they paid; you get a new ticket in your name.")}</p>
               {event.listings.length === 0 ? (
-                <p className="muted">No resale tickets right now.</p>
+                <p className="muted">{t("No resale tickets right now.")}</p>
               ) : (
                 <div className="stack">
                   {event.listings.map((l) => (
@@ -131,7 +133,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             </>
           )}
 
-          <h2 className="display">Good to know</h2>
+          <h2 className="display">{t("Good to know")}</h2>
           <div className="card" style={{ padding: 0 }}>
             {faqs.map(([q, a]) => (
               <details key={q} style={{ borderBottom: "1px solid var(--line)", padding: "4px 18px" }}>
@@ -142,21 +144,21 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           </div>
         </div>
 
-        <aside className="side card" aria-label="Tickets" style={{ padding: 24 }}>
-          <h2 className="display" style={{ marginTop: 0 }}>{event.status === "announced" ? "Coming soon" : "Choose your pass"}</h2>
+        <aside className="side card" aria-label={t("Tickets")} style={{ padding: 24 }}>
+          <h2 className="display" style={{ marginTop: 0 }}>{event.status === "announced" ? t("Coming soon") : t("Choose your pass")}</h2>
           {event.status === "announced" ? (
             <div className="stack">
               {drop && <Countdown to={drop} big />}
-              <p className="soft" style={{ margin: 0 }}>{drop ? "Tickets go on sale at this time. Ask for a reminder and we'll email you the moment they do." : "Tickets aren't on sale yet. We'll email you the moment they are."}</p>
+              <p className="soft" style={{ margin: 0 }}>{drop ? t("Tickets go on sale at this time. Ask for a reminder and we'll email you the moment they do.") : t("Tickets aren't on sale yet. We'll email you the moment they are.")}</p>
               {event.queueEnabled && drop && (
-                <a className="btn block" href={`/events/${event.id}/queue`}>Join the waiting room</a>
+                <a className="btn block" href={`/events/${event.id}/queue`}>{t("Join the waiting room")}</a>
               )}
               <AlertButton eventId={event.id} alerted={mine.alerted} block />
             </div>
           ) : event.status === "on_sale" && event.queueEnabled && !turn ? (
             <div className="stack">
-              <p className="soft" style={{ margin: 0 }}>Lots of fans are buying right now, so there&apos;s a queue. Everyone gets a fair turn and 10 minutes to buy.</p>
-              <a className="btn block" href={`/events/${event.id}/queue`}>Join the queue</a>
+              <p className="soft" style={{ margin: 0 }}>{t("Lots of fans are buying right now, so there's a queue. Everyone gets a fair turn and 10 minutes to buy.")}</p>
+              <a className="btn block" href={`/events/${event.id}/queue`}>{t("Join the queue")}</a>
             </div>
           ) : event.status === "on_sale" ? (
             <>
@@ -171,12 +173,12 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             />
             </>
           ) : (
-            <p className="muted">Sales for this event are closed.</p>
+            <p className="muted">{t("Sales for this event are closed.")}</p>
           )}
           <div className="stack small soft" style={{ marginTop: 16, gap: 6 }}>
-            <span>Every ticket carries the fan's name: no scalpers</span>
-            {event.allowTransfers && <span>Free transfers if plans change</span>}
-            {event.allowResale && <span>Fair resale, capped at face value</span>}
+            <span>{t("Every ticket carries the fan's name: no scalpers")}</span>
+            {event.allowTransfers && <span>{t("Free transfers if plans change")}</span>}
+            {event.allowResale && <span>{t("Fair resale, capped at face value")}</span>}
           </div>
         </aside>
       </main>

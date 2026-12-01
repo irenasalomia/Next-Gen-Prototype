@@ -9,7 +9,7 @@ export default function AuthShell({ title, text, children }: { title: string; te
       <section className="hero hero-photo" style={{ flex: "1 1 min(420px, 100%)", minHeight: 300, padding: "clamp(24px, 4vw, 40px)", display: "flex", flexDirection: "column", justifyContent: "space-between", backgroundImage: `url(${LOGIN_PHOTO})` }}>
         <Link href="/" className="brand" aria-label="EPS home"><Logo size={96} full /></Link>
         <div style={{ maxWidth: 440 }}>
-          <h2 className="display" style={{ fontSize: "clamp(36px, 5vw, 52px)", margin: 0 }}>{title}</h2>
+          <h2 className="display" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: 0 }}>{title}</h2>
           <p style={{ fontWeight: 500 }}>{text}</p>
         </div>
       </section>

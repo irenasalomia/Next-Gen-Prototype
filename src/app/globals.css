@@ -453,3 +453,152 @@ select.input { padding: 0 10px; }
 .checklist li.ok { color: var(--text); }
 .checklist li.ok > span:first-child { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 @media (max-width: 900px) { .create-side { position: static; max-width: none; } }
+
+/* ---------- Smaller, calmer type scale ---------- */
+body { font-size: 15px; }
+h1.display { font-size: clamp(32px, 4.5vw, 52px); }
+h2.display { font-size: clamp(22px, 2.4vw, 28px); margin: 28px 0 10px; }
+.nav a { font-size: 15px; padding: 0 10px; }
+.btn { font-size: 15px; }
+.btn.small { font-size: 13px; }
+.feed-title { font-size: 24px; }
+.feed-card.big .feed-title { font-size: clamp(26px, 2.6vw, 34px); }
+.post-name { font-size: 14px; }
+.post-text { font-size: 14px; }
+.countdown-box .clock { font-size: 28px; }
+.countdown-box.big .clock { font-size: 42px; }
+.post-media .countdown-box.big .clock { font-size: clamp(44px, 8vw, 64px); }
+.post-media { height: 260px; }
+.stat-strip dd { font-size: 20px; }
+.kpi-strip .v { font-size: 26px; }
+.rush-stat .v { font-size: 24px; }
+.input { font-size: 15px; }
+.field { font-size: 12px; }
+.select-lg .select-btn { font-size: 17px; min-height: 44px; }
+.wallet-band .display { font-size: 18px; }
+.create-card > header h2 { font-size: 16px; }
+
+/* =====================================================================
+   GIG POSTER THEME: flat, printed, loud. Square corners, paper-white 2px
+   frames, hard lime shadows, typewriter labels, faint print grain.
+   People's photos stay round. Smaller type scale throughout.
+   ===================================================================== */
+:root {
+  --bg: #0a0a0a; --panel: #111111; --panel-2: #1c1c1c;
+  --line: rgba(242, 242, 238, 0.16); --line-2: rgba(242, 242, 238, 0.34);
+  --paper: #f2f2ee; --text: #f2f2ee; --soft: #cfcfc8; --muted: #9a9a93;
+  --signal: #ff5a1f; --radius: 3px;
+  --mono: var(--font-mono), "Space Mono", ui-monospace, monospace;
+}
+body { font-size: 14.5px; background-color: var(--bg); background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px); background-size: 6px 6px; }
+h1.display { font-size: clamp(30px, 4.2vw, 52px); }
+h2.display { font-size: clamp(20px, 2.2vw, 26px); }
+.small { font-size: 12px; }
+
+/* Typewriter labels */
+label.field, .field, .story-label, .badge, .chip, .segmented button, .segmented.tabs a, .nav a, .underline-tabs a,
+.org-tabs a, .create-steps li, .ticket-row.head, .wallet-info .label, .post-text .soft, .kpi-strip .small, .rush-stat span:not(.v),
+.countdown-box .small, .create-card > header p, .stat-strip dt, .media-badge {
+  font-family: var(--mono); letter-spacing: 0.06em;
+}
+label.field, .field, .story-label, .ticket-row.head, .wallet-info .label, .stat-strip dt { font-size: 11px; text-transform: uppercase; color: var(--muted); }
+
+/* Square, framed surfaces */
+.card, .post, .create-card, .event-card, .feed-card, .wallet-card, .live-panel, .queue-card, .kpi-strip, .rush-stat, .checklist,
+.notice, .alert, .timer, .stat-strip div, .fav-thumb, .date-chip, .photo-thumb, .photo-add, .media, .post-media, .live-qr,
+.select-list, .org-menu, .countdown-box.big, .tile, .tile.photo .day, .tile.photo .mon, .org .card, .create-steps li, .create-steps .num {
+  border-radius: var(--radius) !important;
+}
+.card, .post, .event-card, .wallet-card, .live-panel, .create-card, .org .card { border: 2px solid var(--line-2); background: var(--panel); }
+.post { border-color: var(--paper); }
+.posts > .post:first-child, .create-card.describe { box-shadow: 7px 7px 0 var(--accent); }
+.post-head { border-bottom: 2px solid var(--paper); }
+.post-name { font-size: 14px; }
+.post-media { height: 260px; }
+.post-actions { padding-top: 10px; }
+.card.dashed { border-style: dashed; }
+.kpi-strip { border: 2px solid var(--paper); }
+.kpi-strip > div { border-color: var(--paper); }
+.kpi-strip .v { font-family: var(--font-anton), Impact, sans-serif; font-weight: 400; font-size: 34px; }
+.rush-stat { border: 2px solid var(--line-2); }
+.rush-stat .v { font-family: var(--font-anton), Impact, sans-serif; font-weight: 400; font-size: 30px; }
+.rush-stat.good { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.rush-stat.good .v, .rush-stat.good span { color: var(--accent-ink); }
+
+/* Buttons: printed labels, not pills */
+.btn { border-radius: 2px; min-height: 44px; padding: 0 18px; font-family: var(--mono); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; border: 2px solid var(--accent); }
+.btn.small { min-height: 36px; padding: 0 12px; font-size: 11.5px; }
+.btn.ghost { border: 2px solid var(--paper); color: var(--paper); }
+.btn.ghost:hover { background: var(--paper); color: var(--accent-ink); }
+.btn:not(.ghost):hover { box-shadow: 4px 4px 0 var(--paper); filter: none; }
+.btn:disabled, .btn[aria-disabled="true"] { border-color: var(--line-2); box-shadow: none; }
+.icon-btn { border-radius: 2px; min-height: 38px; min-width: 38px; }
+.linkbtn { font-family: var(--mono); font-size: 13px; text-transform: uppercase; }
+.chip { border-radius: 2px; min-height: 34px; padding: 0 12px; font-size: 12px; text-transform: uppercase; border: 2px solid var(--line-2); }
+.badge { border-radius: 2px; font-size: 10.5px; padding: 3px 7px; }
+.segmented, .segmented.tabs { border-radius: 2px; border: 2px solid var(--line-2); padding: 3px; }
+.segmented button, .segmented.tabs a { border-radius: 2px; min-height: 34px; font-size: 12px; text-transform: uppercase; }
+.switch { border-radius: 2px; width: 48px; height: 26px; }
+.switch::after { border-radius: 1px; width: 20px; height: 20px; top: 3px; left: 3px; }
+.switch[aria-checked="true"]::after { left: 25px; }
+
+/* Inputs and dropdowns */
+.input, .select-btn { border-radius: 2px; border: 2px solid var(--line-2); min-height: 42px; font-size: 14px; background: var(--bg); }
+.input:focus, .select-btn[aria-expanded="true"], .select-btn:focus-visible { border-color: var(--accent); box-shadow: 4px 4px 0 var(--accent); outline: none; }
+.select-list { border: 2px solid var(--paper); background: var(--bg); box-shadow: 6px 6px 0 var(--accent); }
+.select-list li { border-radius: 0; font-size: 14px; min-height: 36px; }
+.select-list li.active { background: var(--accent); color: var(--accent-ink); }
+.select-list li[aria-selected="true"] { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.select-lg .select-btn { font-size: 17px; min-height: 44px; }
+.header-search input { border-radius: 2px; border: 2px solid var(--line-2); min-height: 34px; font-size: 13px; }
+
+/* Header and navigation */
+.site-header { border-bottom: 2px solid var(--paper); }
+.nav a { font-size: 12.5px; font-weight: 700; text-transform: uppercase; min-height: 34px; border-radius: 0; padding: 0 10px; }
+.nav a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
+.me-link { border-radius: 2px; border: 2px solid var(--line-2); font-size: 13px; min-height: 40px; }
+.underline-tabs { border-bottom: 2px solid var(--paper); }
+.underline-tabs a { font-size: 12.5px; text-transform: uppercase; min-height: 40px; }
+.underline-tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); border-bottom-color: var(--accent); }
+.org-top { border-bottom: 2px solid var(--paper); }
+.org-tabs a { font-size: 12.5px; text-transform: uppercase; }
+.org-tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); border-bottom-color: var(--accent); }
+.site-footer { border-top: 2px solid var(--paper); font-family: var(--mono); font-size: 12px; }
+
+/* Ticket: a printed stub with a tear line */
+.wallet-card { border-color: var(--paper); height: 176px; }
+.wallet-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 6px 6px 0 var(--accent); }
+.wallet-band { height: 56px; border-bottom: 2px dashed var(--accent-ink); }
+.wallet-band .display { font-size: 18px; }
+.live-panel { border-color: var(--paper); }
+.live-qr { border: 2px solid var(--paper); }
+.countdown, .cat-bar { border-radius: 0; }
+.countdown span, .cat-bar > div { border-radius: 0; }
+
+/* Smaller text in cards and posts */
+.feed-title, .feed-card.big .feed-title { font-size: clamp(22px, 2.4vw, 30px); }
+.create-card > header h2 { font-size: 15px; text-transform: uppercase; font-family: var(--font-anton), Impact, sans-serif; font-weight: 400; letter-spacing: 0.02em; font-size: 22px; }
+.create-card > header .num { border-radius: 2px; border-width: 2px; }
+.queue-card { border: 2px solid var(--accent-ink); }
+.stat-strip dd { font-family: var(--font-anton), Impact, sans-serif; font-weight: 400; font-size: 26px; }
+.stat-strip div { border: 2px solid var(--line-2); }
+.timer .clock { font-size: 42px; }
+.countdown-box .clock { font-family: var(--mono) !important; font-weight: 700; }
+.post-media .countdown-box.big .clock { font-size: clamp(44px, 9vw, 64px); }
+.input.big-code { font-family: var(--mono); font-size: 26px; }
+
+/* People stay round */
+.avatar, .story-ring, .story-ring > img, .story-ring > .avatar, .friend-photo, .post-face, .stack-avatars img, .me-link img,
+.org-me summary img, .photo-edit img, .photo-edit button, .post-badge, .live-dot, .artist-photo .tick { border-radius: 999px !important; }
+.ticket, .qr, .org-new, .org .segmented, .org .chip, .kpi, .scanner-video, .stepper, .stepper button, .stars button,
+.checklist li > span:first-child, .photo-thumb button, .count-dot { border-radius: 2px !important; }
+.create-card .input { border-radius: 2px; border: 2px solid var(--line-2); background: var(--bg); }
+.create-card .input:focus { border-color: var(--accent); }
+.org .card, .create-card { background: var(--panel); border: 2px solid var(--line-2); }
+.ticket { border: 2px solid var(--paper); }
+.event-card { border: 2px solid var(--line-2); }
+.event-card:hover { border-color: var(--paper); box-shadow: 6px 6px 0 var(--accent); }
+.org-new { font-family: var(--mono); text-transform: uppercase; font-size: 12px; }
+.lang-switch { display: inline-flex; border: 2px solid var(--line-2); }
+.lang-switch button { min-height: 30px; min-width: 34px; padding: 0 6px; border: 0; background: transparent; color: var(--muted); font-family: var(--mono); font-weight: 700; font-size: 12px; }
+.lang-switch button[aria-pressed="true"] { background: var(--paper); color: var(--accent-ink); }

@@ -3,6 +3,7 @@
 import { readJson } from "@/lib/http";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useT } from "@/components/LangProvider";
 
 type Item = { ticketTypeId: string; name: string; quantity: number; holderNames: string[]; holderEmails: string[] };
 type Summary = { eventName: string; when: string; lines: { label: string; amount: string }[]; total: string; free: boolean };
@@ -12,6 +13,7 @@ const HOLD_SECONDS = 600;
 export default function DetailsForm(props: {
   orderId: string; expiresAt: string; accountEmail: string; accountName: string; items: Item[]; locked: boolean; summary: Summary;
 }) {
+  const { t } = useT();
   const { orderId, expiresAt, items, summary, locked } = props;
   // Tickets and the receipt go to the signed-in account. Names and emails are only asked for
   // tickets that go to someone else.
@@ -65,7 +67,7 @@ export default function DetailsForm(props: {
         }),
       });
       const data = await readJson(res);
-      if (!res.ok) throw new Error(data.error ?? "Something went wrong. Please try again.");
+      if (!res.ok) throw new Error(data.error ?? t("Something went wrong. Please try again."));
       window.location.href = data.redirect;
     } catch (err) {
       setError((err as Error).message);
@@ -77,27 +79,27 @@ export default function DetailsForm(props: {
   return (
     <form onSubmit={submit} className="split">
       <div className="main stack" style={{ gap: 16 }}>
-        <p className="soft" style={{ margin: 0 }}>Signed in as <strong style={{ color: "var(--text)" }}>{email}</strong>. Your receipt and tickets go there.</p>
+        <p className="soft" style={{ margin: 0 }}>{t("Signed in as")}{" "}<strong style={{ color: "var(--text)" }}>{email}</strong>{t(". Your receipt and tickets go there.")}</p>
 
-        <h2 className="display" style={{ margin: "16px 0 0" }}>Who's going?</h2>
-        <div role="radiogroup" aria-label="Where should the tickets go?" className="segmented" style={{ alignSelf: "flex-start" }}>
-          <button type="button" role="radio" aria-checked={!split} disabled={locked} onClick={() => setSplit(false)}>All to me</button>
-          <button type="button" role="radio" aria-checked={split} disabled={locked} onClick={() => setSplit(true)}>Share with friends</button>
+        <h2 className="display" style={{ margin: "16px 0 0" }}>{t("Who's going?")}</h2>
+        <div role="radiogroup" aria-label={t("Where should the tickets go?")} className="segmented" style={{ alignSelf: "flex-start" }}>
+          <button type="button" role="radio" aria-checked={!split} disabled={locked} onClick={() => setSplit(false)}>{t("All to me")}</button>
+          <button type="button" role="radio" aria-checked={split} disabled={locked} onClick={() => setSplit(true)}>{t("Share with friends")}</button>
         </div>
 
         {!split && (
           props.accountName ? (
             <p className="muted" style={{ margin: 0 }}>
-              {items.reduce((a, it) => a + it.quantity, 0) === 1 ? "Your ticket is" : "All tickets are"} in your name, {props.accountName}. You can transfer any of them to a friend later.
+              {items.reduce((a, it) => a + it.quantity, 0) === 1 ? t("Your ticket is in your name, {name}. You can transfer it to a friend later.", { name: props.accountName }) : t("All tickets are in your name, {name}. You can transfer any of them to a friend later.", { name: props.accountName })}
             </p>
           ) : (
             <div className="card" style={{ maxWidth: 640 }}>
-              <label className="field" htmlFor="my-name">Your full name (checked at the gate)</label>
+              <label className="field" htmlFor="my-name">{t("Your full name (checked at the gate)")}</label>
               <input id="my-name" className="input" required minLength={2} maxLength={80} autoComplete="name" disabled={locked} value={myName} onChange={(e) => setMyName(e.target.value)} />
             </div>
           )
         )}
-        {split && <p className="muted" style={{ margin: 0 }}>Each ticket carries one name, checked at the gate. Leave an email empty to keep that ticket with you.</p>}
+        {split && <p className="muted" style={{ margin: 0 }}>{t("Each ticket carries one name, checked at the gate. Leave an email empty to keep that ticket with you.")}</p>}
 
         {split && items.map((it, i) =>
           names[i].map((name, k) => {
@@ -106,12 +108,12 @@ export default function DetailsForm(props: {
             return (
               <div key={id} className="card grid-2" style={{ gap: 14 }}>
                 <div>
-                  <label className="field" htmlFor={`n-${id}`}>Ticket {n} · {it.name} · full name</label>
+                  <label className="field" htmlFor={`n-${id}`}>{t("Ticket")}{" "}{n} · {it.name} · {t("full name")}</label>
                   <input id={`n-${id}`} className="input" required minLength={2} maxLength={80} autoComplete={n === 1 ? "name" : "off"} disabled={locked} value={name} onChange={(e) => set("n", i, k, e.target.value)} />
                 </div>
                 {split && (
                   <div>
-                    <label className="field" htmlFor={`e-${id}`}>Send this ticket to</label>
+                    <label className="field" htmlFor={`e-${id}`}>{t("Send this ticket to")}</label>
                     <input id={`e-${id}`} className="input" type="email" placeholder={email || "their@email.com"} autoComplete="off" disabled={locked} value={emails[i][k]} onChange={(e) => set("e", i, k, e.target.value)} />
                   </div>
                 )}
@@ -121,17 +123,17 @@ export default function DetailsForm(props: {
         )}
       </div>
 
-      <aside className="side stack" aria-label="Order summary" style={{ gap: 16 }}>
+      <aside className="side stack" aria-label={t("Order summary")} style={{ gap: 16 }}>
         {expired ? (
           <div className="card" style={{ borderColor: "var(--amber)", background: "#2a1a0a" }}>
-            <strong style={{ color: "var(--amber)" }}>Your hold ended</strong>
-            <p style={{ margin: "6px 0 0" }} className="small">The tickets went back on sale and you weren't charged. <Link href="/">Choose again</Link></p>
+            <strong style={{ color: "var(--amber)" }}>{t("Your hold ended")}</strong>
+            <p style={{ margin: "6px 0 0" }} className="small">{t("The tickets went back on sale and you weren't charged.")}{" "}<Link href="/">{t("Choose again")}</Link></p>
           </div>
         ) : (
           <section className="timer" role="timer" aria-label={`Tickets held for ${clock}`}>
-            <strong className="small" style={{ letterSpacing: "0.04em" }}>YOUR TICKETS ARE HELD</strong>
+            <strong className="small" style={{ letterSpacing: "0.04em" }}>{t("YOUR TICKETS ARE HELD")}</strong>
             <div className="row" style={{ alignItems: "flex-end", marginTop: 4 }}>
-              <span>Nobody else can buy them for</span>
+              <span>{t("Nobody else can buy them for")}</span>
               <span className="clock" aria-hidden="true">{clock}</span>
             </div>
             <div className="bar"><div style={{ width: `${Math.min(100, (left / HOLD_SECONDS) * 100)}%` }} /></div>
@@ -145,13 +147,13 @@ export default function DetailsForm(props: {
             {summary.lines.map((l) => (
               <div key={l.label} className="row"><span>{l.label}</span><span>{l.amount}</span></div>
             ))}
-            <div className="row small muted"><span>Booking fee</span><span>none</span></div>
+            <div className="row small muted"><span>{t("Booking fee")}</span><span>none</span></div>
           </div>
           <div className="row" style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
-            <strong>Total</strong><strong style={{ fontSize: 26 }}>{summary.total}</strong>
+            <strong>{t("Total")}</strong><strong style={{ fontSize: 26 }}>{summary.total}</strong>
           </div>
           <div className="notice" style={{ marginTop: 14 }}>
-            <div className="small" style={{ fontWeight: 700, letterSpacing: "0.04em", marginBottom: 6 }}>WHO GETS WHAT</div>
+            <div className="small" style={{ fontWeight: 700, letterSpacing: "0.04em", marginBottom: 6 }}>{t("WHO GETS WHAT")}</div>
             {delivery.map(([to, count]) => (
               <div key={to} className="row" style={{ flexWrap: "nowrap" }}>
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{to}</span>
@@ -160,10 +162,10 @@ export default function DetailsForm(props: {
             ))}
           </div>
           <button type="submit" className="btn block" style={{ marginTop: 16 }} disabled={busy || expired}>
-            {busy ? <><span className="spinner" aria-hidden="true" /> One moment…</> : summary.free ? "Get my free tickets" : locked ? "Return to payment" : "Continue to payment"}
+            {busy ? <><span className="spinner" aria-hidden="true" />{" "}{t("One moment…")}</> : summary.free ? t("Get my free tickets") : locked ? t("Return to payment") : t("Continue to payment")}
           </button>
           {error && <p className="error" role="alert">{error}</p>}
-          {!summary.free && <p className="small muted" style={{ marginBottom: 0 }}>Secure payment on Stripe. Card details never reach us.</p>}
+          {!summary.free && <p className="small muted" style={{ marginBottom: 0 }}>{t("Secure payment on Stripe. Card details never reach us.")}</p>}
         </section>
       </aside>
     </form>

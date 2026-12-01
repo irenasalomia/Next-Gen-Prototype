@@ -23,18 +23,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
 
   return (
     <>
-      <SiteHeader current={all ? "all" : "events"} />
+      <SiteHeader current={all ? "all" : "events"} query={sp.q ?? ""} />
       <main className="wrap page">
         <div className="discover">
-          <div className="discover-main">
-            <div className="row" style={{ flexWrap: "nowrap", gap: 10 }}>
-              <form role="search" action="/" style={{ flex: 1 }}>
-                <input type="hidden" name="tab" value="all" />
-                <label htmlFor="q" className="sr-only">Search events</label>
-                <input id="q" name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Search artists, events, places" className="input" style={{ borderRadius: 999, minHeight: 46 }} />
-              </form>
-              {all && <Link href="/" className="btn small ghost">For you</Link>}
-            </div>
+          <div className={`discover-main${all ? " wide" : ""}`}>
             {all ? <AllEvents q={sp.q} cat={sp.cat} /> : <Feed userId={fan?.id ?? null} email={fan?.email ?? null} />}
           </div>
           {!all && <Side userId={fan?.id ?? null} />}
@@ -85,47 +77,7 @@ async function Feed({ userId, email }: { userId: string | null; email: string | 
 
   return (
     <>
-      <div className="stories">
-        {userId && (
-          <section aria-label="Friends" className="story-group">
-            <span className="story-label">Friends</span>
-            <div className="story-row">
-              {social?.friends.map((f) => (
-                <Link key={f.id} href="/account?tab=friends" className="story" title={f.going.length ? `${f.name} is going to ${f.going[0]}` : f.name}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <span className={`story-ring${f.going.length ? " live" : ""}`}><img src={`/api/users/${f.id}/photo`} alt="" /></span>
-                  <span className="small">{f.name.split(" ")[0]}</span>
-                </Link>
-              ))}
-              <Link href="/account?tab=friends" className="story">
-                <span className="story-ring add" aria-hidden="true">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
-                </span>
-                <span className="small">Add friend</span>
-              </Link>
-            </div>
-          </section>
-        )}
-        <section aria-label={mine.length ? "Your artists" : "Artists"} className="story-group">
-          <span className="story-label">{mine.length ? "Your artists" : "Artists"}</span>
-          <div className="story-row">
-            {storyArtists.map((a) => (
-              <span key={a.id} className="story">
-                <span className={`story-ring${a.followed ? " artist" : ""}`}><Avatar name={a.name} src={a.photoUrl} size={60} /></span>
-                <span className="small">{a.name}</span>
-              </span>
-            ))}
-            {userId && (
-              <Link href="/welcome?edit=1" className="story">
-                <span className="story-ring add" aria-hidden="true">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
-                </span>
-                <span className="small">{mine.length ? "Edit" : "Add artists"}</span>
-              </Link>
-            )}
-          </div>
-        </section>
-      </div>
+      <div className="stories-top"><Stories friends={social?.friends ?? []} artists={storyArtists} signedIn={!!userId} hasOwn={mine.length > 0} /></div>
 
       {!userId && (
         <div className="post row" style={{ padding: 18 }}>
@@ -139,11 +91,65 @@ async function Feed({ userId, email }: { userId: string | null; email: string | 
   );
 }
 
+type StoryFriend = { id: string; name: string; going: string[] };
+type StoryArtist = { id: string; name: string; photoUrl: string | null; followed: boolean };
+
+/** Friends and Your artists as small bubbles. */
+function Stories({ friends, artists, signedIn, hasOwn }: { friends: StoryFriend[]; artists: StoryArtist[]; signedIn: boolean; hasOwn: boolean }) {
+  return (
+    <div className="stories">
+      {signedIn && (
+        <section aria-label="Friends" className="story-group">
+          <span className="story-label">Friends</span>
+          <div className="story-row">
+            {friends.map((f) => (
+              <Link key={f.id} href="/account?tab=friends" className="story" title={f.going.length ? `${f.name} is going to ${f.going[0]}` : f.name}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <span className={`story-ring${f.going.length ? " live" : ""}`}><img src={`/api/users/${f.id}/photo`} alt="" /></span>
+                <span className="small">{f.name.split(" ")[0]}</span>
+              </Link>
+            ))}
+            <Link href="/account?tab=friends" className="story" aria-label="Add a friend">
+              <span className="story-ring add" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M12 5v14M5 12h14" /></svg>
+              </span>
+              <span className="small">Add</span>
+            </Link>
+          </div>
+        </section>
+      )}
+      <section aria-label={hasOwn ? "Your artists" : "Artists"} className="story-group">
+        <span className="story-label">{hasOwn ? "Your artists" : "Artists"}</span>
+        <div className="story-row">
+          {artists.map((a) => (
+            <span key={a.id} className="story" title={a.name}>
+              <span className={`story-ring${a.followed ? " artist" : ""}`}><Avatar name={a.name} src={a.photoUrl} size={44} /></span>
+              <span className="small">{a.name}</span>
+            </span>
+          ))}
+          {signedIn && (
+            <Link href="/welcome?edit=1" className="story" aria-label="Edit your artists">
+              <span className="story-ring add" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M12 5v14M5 12h14" /></svg>
+              </span>
+              <span className="small">{hasOwn ? "Edit" : "Add"}</span>
+            </Link>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 async function Side({ userId }: { userId: string | null }) {
-  const social = userId ? await friendsOverview(userId) : null;
+  const [social, artistList] = await Promise.all([userId ? friendsOverview(userId) : Promise.resolve(null), allArtists(userId)]);
   const going = social ? social.friends.filter((f) => f.going.length) : [];
+  const mine = artistList.filter((a) => a.followed);
   return (
     <aside className="discover-side">
+      <section className="card stories-side" aria-label="Friends and artists">
+        <Stories friends={social?.friends ?? []} artists={mine.length ? mine : artistList.slice(0, 8)} signedIn={!!userId} hasOwn={mine.length > 0} />
+      </section>
       {userId ? (
         <>
           <section className="card stack" aria-label="Friends going soon">

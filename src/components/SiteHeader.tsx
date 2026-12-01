@@ -4,7 +4,7 @@ import Logo from "./Logo";
 
 // Fans and organisers each see only their own area: a signed-in fan gets "My account",
 // a signed-in organiser gets "Dashboard". Organisers sign in from the "Selling tickets?" card or /login?as=organiser.
-export default async function SiteHeader({ current }: { current?: "events" | "all" | "account" }) {
+export default async function SiteHeader({ current, query = "" }: { current?: "events" | "all" | "account"; query?: string }) {
   const user = await currentUser();
   return (
     <header className="site-header">
@@ -21,6 +21,14 @@ export default async function SiteHeader({ current }: { current?: "events" | "al
             <Link href="/" aria-current={current === "events" || current === "all" ? "page" : undefined}>Events</Link>
           )}
         </nav>
+        {!user?.isOrganiser && (
+          <form role="search" action="/" className="header-search">
+            <input type="hidden" name="tab" value="all" />
+            <label htmlFor="site-q" className="sr-only">Search events</label>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+            <input id="site-q" name="q" type="search" defaultValue={query} placeholder="Search artists, events" />
+          </form>
+        )}
         {user ? (
           <div className="row" style={{ gap: 8 }}>
             {user.isOrganiser ? (

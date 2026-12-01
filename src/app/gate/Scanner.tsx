@@ -1,5 +1,7 @@
 "use client";
 
+import Select from "@/components/Select";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 
@@ -118,12 +120,7 @@ export default function Scanner({ events }: { events: { id: string; name: string
     <>
       {events.length > 1 && (
         <div className="card">
-          <label className="field" htmlFor="event">Scanning for</label>
-          <select id="event" className="input" value={eventId} onChange={(e) => setEventId(e.target.value)}>
-            {events.map((e) => (
-              <option key={e.id} value={e.id}>{e.name}</option>
-            ))}
-          </select>
+          <Select label="Scanning for" value={eventId} onChange={setEventId} options={events.map((e) => ({ value: e.id, label: e.name }))} />
         </div>
       )}
 

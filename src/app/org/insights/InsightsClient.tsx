@@ -1,5 +1,7 @@
 "use client";
 
+import Select from "@/components/Select";
+
 import { readJson } from "@/lib/http";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -88,13 +90,8 @@ export default function InsightsClient({ events, selectedId }: { events: Ev[]; s
   return (
     <div className="stack" style={{ gap: 24 }}>
       <div className="row" style={{ alignItems: "flex-end" }}>
-        <div>
-          <label className="small muted" htmlFor="ev" style={{ display: "block", marginBottom: 4 }}>Event</label>
-          <select id="ev" className="input" style={{ fontWeight: 600, fontSize: 18, minHeight: 42, borderRadius: 10, background: "#121218", borderColor: "#2a2a35", width: "auto", maxWidth: "100%" }}
-            value={selectedId} onChange={(e) => router.push(`/org/insights?event=${e.target.value}`)}>
-            {events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-          </select>
-        </div>
+        <Select label="Event" size="lg" value={selectedId} onChange={(v) => router.push(`/org/insights?event=${v}`)}
+          options={events.map((e) => ({ value: e.id, label: e.name }))} />
         <div className="row" style={{ gap: 10 }}>
           <span className="small muted row" style={{ gap: 8 }} aria-live="polite">
             <span className="live-dot" aria-hidden="true" /> Live · {ago === null ? "loading" : ago <= 1 ? "updated just now" : `updated ${ago}s ago`}
@@ -204,16 +201,12 @@ export default function InsightsClient({ events, selectedId }: { events: Ev[]; s
         <p className="small muted" style={{ margin: "4px 0 8px" }}>Changes apply straight away.</p>
         <div className="row" style={{ flexWrap: "nowrap", padding: "12px 0", borderTop: "1px solid var(--line)" }}>
           <div className="stack" style={{ gap: 2 }}>
-            <label htmlFor="status" style={{ fontWeight: 600 }}>Sales</label>
+            <strong>Sales</strong>
             <span className="small muted">Announced: fans can ask to be emailed. On sale: they get that email straight away.</span>
           </div>
-          <select id="status" className="input" style={{ width: "auto", minHeight: 40, borderRadius: 10 }} value={settings.status}
-            onChange={(e) => saveSetting({ status: e.target.value })}>
-            {settings.status === "draft" && <option value="draft">Draft</option>}
-            <option value="announced">Announced</option>
-            <option value="on_sale">On sale</option>
-            <option value="closed">Closed</option>
-          </select>
+          <Select label="Sales" hideLabel size="sm" value={settings.status} onChange={(v) => saveSetting({ status: v })}
+            options={[...(settings.status === "draft" ? [{ value: "draft", label: "Draft" }] : []),
+              { value: "announced", label: "Announced" }, { value: "on_sale", label: "On sale" }, { value: "closed", label: "Closed" }]} />
         </div>
         {settings.status === "announced" && (
           <div className="row" style={{ padding: "12px 0", borderTop: "1px solid var(--line)" }}>

@@ -3,6 +3,7 @@
 import { readJson } from "@/lib/http";
 import { useState } from "react";
 import { CURRENCIES, money, type Currency } from "@/lib/money";
+import Select from "@/components/Select";
 
 type Category = "festival" | "concert" | "comedy" | "family" | "other";
 type TypeRow = { name: string; price: string; qty: string };
@@ -100,145 +101,166 @@ export default function CreateEventForm() {
     { id: "limit", label: "Max 6 tickets per order", hint: "Keeps bots from buying in bulk (off = 10)." },
   ];
 
+  const capacity = validTypes.reduce((a, t) => a + t.capacity, 0);
+  const maxRevenue = validTypes.reduce((a, t) => a + t.capacity * t.priceCents, 0);
+  const steps: [string, boolean][] = [["Describe", drafted || basics], ["Details", basics], ["Tickets", validTypes.length > 0 && validTypes.length === parsedTypes.length], ["Rules", true]];
+  const fromPrice = prices.length ? (Math.min(...prices) === 0 ? "Free" : `from ${money(Math.min(...prices), currency)}`) : null;
+  const when = startsAt ? new Date(startsAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : null;
+
   return (
-    <div className="split">
-      <div className="main stack" style={{ gap: 18 }}>
-        <section className="card" style={{ borderColor: drafted ? undefined : "var(--accent)" }}>
-          <label className="field" htmlFor="sentence" style={{ color: "var(--accent)" }}>1 · Describe your event</label>
-          <textarea id="sentence" className="input" rows={3} maxLength={1000} value={sentence} onChange={(e) => setSentence(e.target.value)} />
-          <div className="row" style={{ marginTop: 12 }}>
-            <span className="small muted">Include the date, place and ticket prices if you know them.</span>
-            <button type="button" className="btn small" onClick={draft} disabled={drafting || sentence.trim().length < 5}>
-              {drafting ? "Drafting…" : drafted ? "Draft again" : "Draft my event"}
-            </button>
-          </div>
-        </section>
+    <div className="create">
+      <ol className="create-steps" aria-label="Steps">
+        {steps.map(([label, done], i) => (
+          <li key={label} className={done ? "done" : undefined}><span className="num">{done ? "✓" : i + 1}</span>{label}</li>
+        ))}
+      </ol>
 
-        <section className="card stack">
-          <span className="field">2 · Check the details</span>
-          <div className="grid-2">
-            <div style={{ gridColumn: "1 / -1" }}>
-              <label className="field" htmlFor="name">Event name</label>
-              <input id="name" className="input" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Rooftop Techno Night" />
+      <div className="create-grid">
+        <div className="create-main">
+          <section className="create-card describe">
+            <header><span className="num">1</span><div><h2>Describe it in one sentence</h2><p>Date, place and prices if you know them. We fill in the form for you.</p></div></header>
+            <label className="sr-only" htmlFor="sentence">Describe your event</label>
+            <textarea id="sentence" className="input" rows={3} maxLength={1000} value={sentence} onChange={(e) => setSentence(e.target.value)} />
+            <div className="row">
+              <span className="small muted">{drafted ? "Drafted. Check everything below." : "Try the example, or write your own."}</span>
+              <button type="button" className="btn small" onClick={draft} disabled={drafting || sentence.trim().length < 5}>
+                {drafting ? "Drafting…" : drafted ? "Draft again" : "Fill in the form"}
+              </button>
             </div>
-            <div>
-              <label className="field" htmlFor="starts">Date and time (Bucharest)</label>
-              <input id="starts" className="input" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
-            </div>
-            <div>
-              <label className="field" htmlFor="category">Category</label>
-              <select id="category" className="input" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
-                <option value="festival">Festival</option><option value="concert">Concert</option><option value="comedy">Comedy</option>
-                <option value="family">Family</option><option value="other">Other</option>
-              </select>
-            </div>
-            <div>
-              <label className="field" htmlFor="venue">Venue</label>
-              <input id="venue" className="input" maxLength={160} value={venue} onChange={(e) => setVenue(e.target.value)} />
-            </div>
-            <div>
-              <label className="field" htmlFor="city">City</label>
-              <input id="city" className="input" maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} />
-            </div>
-            <div style={{ gridColumn: "1 / -1" }}>
-              <label className="field" htmlFor="desc">Description</label>
-              <textarea id="desc" className="input" rows={3} maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What should fans know?" />
-            </div>
-          </div>
+          </section>
 
-          <div>
-            <span className="field">Photos (optional)</span>
-            <p className="small muted" style={{ margin: "0 0 10px" }}>The first photo is the cover. Up to 8, JPG, PNG or WebP.</p>
-            <div className="grid-cards" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 10 }}>
-              {photos.map((p, i) => (
-                <div key={p.url} style={{ position: "relative", height: 100, borderRadius: 14, overflow: "hidden", border: "1px solid var(--line-2)" }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.url} alt={`Event photo ${i + 1}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                  {i === 0 && <span className="badge" style={{ position: "absolute", left: 6, top: 6, background: "var(--accent)", color: "var(--accent-ink)" }}>COVER</span>}
-                  <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => { URL.revokeObjectURL(p.url); setPhotos((ps) => ps.filter((_, j) => j !== i)); }}
-                    style={{ position: "absolute", right: 4, top: 4, width: 32, height: 32, borderRadius: 999, border: 0, background: "var(--bg)", color: "var(--text)" }}>×</button>
+          <section className="create-card">
+            <header><span className="num">2</span><div><h2>Details</h2><p>What fans see on the event page.</p></div></header>
+            <div className="field-grid">
+              <div className="span-2">
+                <label className="field" htmlFor="name">Event name</label>
+                <input id="name" className="input" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Rooftop Techno Night" />
+              </div>
+              <div>
+                <label className="field" htmlFor="starts">Date and time (Bucharest)</label>
+                <input id="starts" className="input" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+              </div>
+              <Select label="Category" value={category} onChange={(v) => setCategory(v as Category)}
+                options={[{ value: "festival", label: "Festival" }, { value: "concert", label: "Concert" }, { value: "comedy", label: "Comedy" }, { value: "family", label: "Family" }, { value: "other", label: "Other" }]} />
+              <div>
+                <label className="field" htmlFor="venue">Venue</label>
+                <input id="venue" className="input" maxLength={160} value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="Linea / Closer to the Moon" />
+              </div>
+              <div>
+                <label className="field" htmlFor="city">City</label>
+                <input id="city" className="input" maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Bucharest" />
+              </div>
+              <div className="span-2">
+                <label className="field" htmlFor="desc">Description</label>
+                <textarea id="desc" className="input" rows={3} maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Line-up, doors, age limit…" />
+              </div>
+            </div>
+
+            <div className="photo-drop">
+              <span className="field">Photos <span className="muted">· optional, the first is the cover</span></span>
+              <div className="photo-grid">
+                {photos.map((p, i) => (
+                  <div key={p.url} className="photo-thumb">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={p.url} alt={`Event photo ${i + 1}`} />
+                    {i === 0 && <span className="badge">COVER</span>}
+                    <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => { URL.revokeObjectURL(p.url); setPhotos((ps) => ps.filter((_, j) => j !== i)); }}>×</button>
+                  </div>
+                ))}
+                {photos.length < 8 && (
+                  <label htmlFor="photos" className="photo-add">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    <span>Add photos</span>
+                  </label>
+                )}
+              </div>
+              <input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only"
+                onChange={(e) => {
+                  const files: File[] = Array.from((e.target as HTMLInputElement).files ?? []).filter((f: File) => f.type.startsWith("image/"));
+                  setPhotos((ps) => [...ps, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 8));
+                  e.target.value = "";
+                }} />
+            </div>
+          </section>
+
+          <section className="create-card">
+            <header>
+              <span className="num">3</span>
+              <div><h2>Tickets</h2><p>One row per ticket type.</p></div>
+              <div style={{ marginLeft: "auto", width: 110 }}>
+                <Select label="Currency" size="sm" value={currency} onChange={(v) => setCurrency(v as Currency)} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
+              </div>
+            </header>
+            <div className="ticket-rows" role="table" aria-label="Ticket types">
+              <div className="ticket-row head" role="row">
+                <span role="columnheader">Ticket type</span><span role="columnheader">Price ({currency})</span><span role="columnheader">Quantity</span><span />
+              </div>
+              {types.map((t, i) => (
+                <div key={i} className="ticket-row" role="row">
+                  <input className="input" aria-label={`Ticket type ${i + 1} name`} placeholder="General" value={t.name} onChange={(e) => editType(i, "name", e.target.value)} />
+                  <input className="input" aria-label={`Ticket type ${i + 1} price in ${currency}`} placeholder="0.00" inputMode="decimal" value={t.price} onChange={(e) => editType(i, "price", e.target.value)} />
+                  <input className="input" aria-label={`Ticket type ${i + 1} quantity`} placeholder="100" inputMode="numeric" value={t.qty} onChange={(e) => editType(i, "qty", e.target.value)} />
+                  <button type="button" className="icon-btn" aria-label={`Remove ticket type ${i + 1}`} disabled={types.length === 1} onClick={() => setTypes((r) => r.filter((_, j) => j !== i))}>×</button>
                 </div>
               ))}
-              {photos.length < 8 && (
-                <label htmlFor="photos" className="card dashed" style={{ height: 100, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, cursor: "pointer" }}>
-                  + Add photos
-                </label>
-              )}
             </div>
-            <input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only"
-              onChange={(e) => {
-                const files: File[] = Array.from((e.target as HTMLInputElement).files ?? []).filter((f: File) => f.type.startsWith("image/"));
-                setPhotos((ps) => [...ps, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 8));
-                e.target.value = "";
-              }} />
-          </div>
+            <div className="row">
+              {types.length < 10 ? (
+                <button type="button" className="btn small ghost" onClick={() => setTypes((r) => [...r, { name: "", price: "", qty: "" }])}>+ Add a ticket type</button>
+              ) : <span />}
+              <span className="small soft">{capacity ? <><strong style={{ color: "var(--text)" }}>{capacity.toLocaleString("en-GB")}</strong> tickets · up to <strong style={{ color: "var(--text)" }}>{money(maxRevenue, currency)}</strong></> : "Totals appear here"}</span>
+            </div>
+          </section>
 
-          <div className="row" style={{ alignItems: "flex-end", marginTop: 8 }}>
-            <h3 style={{ margin: 0, fontSize: 16 }}>Tickets</h3>
-            <div className="row" style={{ gap: 8 }}>
-              <label className="field" htmlFor="cur" style={{ margin: 0 }}>Currency</label>
-              <select id="cur" className="input" style={{ width: "auto", minHeight: 40 }} value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
-                {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-          </div>
-          {types.map((t, i) => (
-            <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 44px", gap: 8 }}>
-              <input className="input" aria-label={`Ticket type ${i + 1} name`} placeholder="Ticket type" value={t.name} onChange={(e) => editType(i, "name", e.target.value)} />
-              <input className="input" aria-label={`Ticket type ${i + 1} price in ${currency}`} placeholder={`Price (${currency})`} inputMode="decimal" value={t.price} onChange={(e) => editType(i, "price", e.target.value)} />
-              <input className="input" aria-label={`Ticket type ${i + 1} quantity`} placeholder="How many" inputMode="numeric" value={t.qty} onChange={(e) => editType(i, "qty", e.target.value)} />
-              <button type="button" className="btn small ghost" aria-label={`Remove ticket type ${i + 1}`} disabled={types.length === 1} onClick={() => setTypes((r) => r.filter((_, j) => j !== i))}>×</button>
-            </div>
-          ))}
-          {types.length < 10 && (
-            <button type="button" className="btn small ghost" style={{ alignSelf: "flex-start" }} onClick={() => setTypes((r) => [...r, { name: "", price: "", qty: "" }])}>+ Add ticket type</button>
-          )}
-        </section>
-
-        <section className="card">
-          <span className="field">3 · Your rules</span>
-          {RULES.map((r) => (
-            <div key={r.id} className="row" style={{ flexWrap: "nowrap", padding: "12px 0", borderTop: "1px solid var(--line)" }}>
-              <div className="stack" style={{ gap: 2 }}>
-                <strong>{r.label}</strong>
-                <span className="small muted">{r.hint}</span>
-                {r.detail && rules[r.id] && <span className="badge line" style={{ alignSelf: "flex-start", marginTop: 6, color: "var(--accent)" }}>{r.detail}</span>}
+          <section className="create-card">
+            <header><span className="num">4</span><div><h2>Your rules</h2><p>Change any of these later from Insights.</p></div></header>
+            {RULES.map((r) => (
+              <div key={r.id} className="rule-row">
+                <div className="stack" style={{ gap: 2 }}>
+                  <strong>{r.label}</strong>
+                  <span className="small muted">{r.hint}</span>
+                  {r.detail && rules[r.id] && <span className="small lime">{r.detail}</span>}
+                </div>
+                <button type="button" role="switch" aria-checked={rules[r.id]} aria-label={r.label} className="switch"
+                  onClick={() => setRules({ ...rules, [r.id]: !rules[r.id] })} />
               </div>
-              <button type="button" role="switch" aria-checked={rules[r.id]} aria-label={r.label} className="switch"
-                onClick={() => setRules({ ...rules, [r.id]: !rules[r.id] })} />
+            ))}
+            <p className="small muted" style={{ margin: 0 }}>Every ticket always carries the fan&apos;s name.</p>
+          </section>
+        </div>
+
+        <aside className="create-side" aria-label="Preview and publish">
+          <span className="field">Preview</span>
+          <article className="post">
+            <header className="post-head">
+              <span className="post-badge" style={{ width: 40, height: 40, background: "var(--accent)" }} />
+              <span className="stack" style={{ gap: 0, flex: 1, minWidth: 0 }}>
+                <span className="post-name">{name || "Your event name"}</span>
+                <span className="small muted">{category[0].toUpperCase() + category.slice(1)}</span>
+              </span>
+              <span className="badge" style={{ fontSize: 11 }}>ON SALE</span>
+            </header>
+            <div className={`post-media ${photos[0] ? "" : `cat-${category}`}`} style={photos[0] ? { backgroundImage: `url(${photos[0].url})` } : { background: "var(--panel-2)" }}>
+              {!photos[0] && <span className="muted small">Cover photo</span>}
             </div>
-          ))}
-          <p className="small muted" style={{ margin: "8px 0 0" }}>Every ticket always carries the fan's name. You can change these later on the insights page.</p>
-        </section>
+            <div className="post-text" style={{ paddingTop: 12 }}>
+              <span className="small soft">{when ?? "Date and time"} · {[venue, city].filter(Boolean).join(", ") || "Venue, city"}</span>
+              <strong className="lime">{fromPrice ?? "Prices appear here"}</strong>
+            </div>
+          </article>
+
+          <ul className="checklist">
+            {([["Name, date and place", basics], ["Every ticket type has a name, price and quantity", steps[2][1]], ["Payouts through Stripe (test mode)", true]] as [string, boolean][]).map(([label, ok]) => (
+              <li key={label} className={ok ? "ok" : undefined}><span aria-hidden="true">{ok ? "✓" : ""}</span>{label}{ok ? "" : <span className="sr-only"> (missing)</span>}</li>
+            ))}
+          </ul>
+
+          <button type="button" className="btn block" disabled={!ready || !!busy} onClick={() => publish(false)}>{busy ?? "Publish and go on sale"}</button>
+          <button type="button" className="btn block ghost" disabled={!ready || !!busy} onClick={() => publish(true)}>Save as draft</button>
+          {error && <p className="error" role="alert" style={{ margin: 0 }}>{error}</p>}
+          <p className="small muted" style={{ margin: 0 }}>In this prototype the sentence is read with simple rules; in production an AI model does it.</p>
+        </aside>
       </div>
-
-      <aside className="side stack" aria-label="Preview and publish" style={{ gap: 16 }}>
-        <span className="field">How fans will see it</span>
-        <div className="event-card">
-          <div className={`tile ${photos[0] ? "photo" : `cat-${category}`}`} style={photos[0] ? { backgroundImage: `url(${photos[0].url})` } : undefined}>
-            <strong className="display" style={{ fontSize: 26, background: photos[0] ? "var(--accent)" : undefined, padding: photos[0] ? "2px 6px" : 0 }}>{name || "Your event name"}</strong>
-          </div>
-          <div style={{ padding: 16 }} className="stack">
-            <span className="soft small">{startsAt ? new Date(startsAt).toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short" }) : "Date and time"}</span>
-            <span className="small muted">{[venue, city].filter(Boolean).join(", ") || "Venue, city"}</span>
-            <strong style={{ color: "var(--accent)" }}>{prices.length ? (Math.min(...prices) === 0 ? "Free" : `from ${money(Math.min(...prices), currency)}`) : "Prices appear here"}</strong>
-          </div>
-        </div>
-
-        <div className="card stack" style={{ gap: 8 }}>
-          {[["Name, date and place", basics], ["Every ticket type has a name, price and quantity", validTypes.length > 0 && validTypes.length === parsedTypes.length], ["Payouts via Stripe (test mode)", true]].map(([label, ok]) => (
-            <div key={label as string} className="row" style={{ justifyContent: "flex-start", flexWrap: "nowrap" }}>
-              <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 999, background: ok ? "var(--accent)" : "var(--line-2)", flex: "none" }} />
-              <span className={ok ? undefined : "muted"}>{label as string}{ok ? "" : " (missing)"}</span>
-            </div>
-          ))}
-        </div>
-
-        <button type="button" className="btn block" disabled={!ready || !!busy} onClick={() => publish(false)}>{busy ?? "Publish and go on sale"}</button>
-        <button type="button" className="btn block ghost" disabled={!ready || !!busy} onClick={() => publish(true)}>Save as draft</button>
-        {error && <p className="error" role="alert" style={{ margin: 0 }}>{error}</p>}
-        <p className="small muted" style={{ margin: 0 }}>Drafting reads your sentence with simple rules in this prototype; in production an AI model does it.</p>
-      </aside>
     </div>
   );
 }

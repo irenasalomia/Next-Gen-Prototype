@@ -12,7 +12,7 @@ export type QueueStatus = {
 };
 
 export async function joinQueue(eventId: string, userId: string) {
-  await pool.query(`SELECT join_queue($1, $2, $2::uuid)`, [eventId, userId]);
+  await pool.query(`SELECT join_queue($1::uuid, $2::text, $3::uuid)`, [eventId, userId, userId]);
 }
 
 /** Reading the status also moves the line forward (only one caller at a time does the work). */

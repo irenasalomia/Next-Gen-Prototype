@@ -32,15 +32,25 @@ export async function POST(req: Request, { params }: { params: Promise<{ eventId
   if (!(await verifyTurnstile(body.success ? body.data.turnstileToken : undefined, ip))) {
     return NextResponse.json({ error: "Please complete the check that you're not a bot." }, { status: 403 });
   }
-  await openDueSales(g.eventId);
-  await joinQueue(g.eventId, g.user.id);
-  return NextResponse.json(await queueStatus(g.eventId, g.user.id));
+  try {
+    await openDueSales(g.eventId);
+    await joinQueue(g.eventId, g.user.id);
+    return NextResponse.json(await queueStatus(g.eventId, g.user.id));
+  } catch (err) {
+    console.error("queue join failed", err);
+    return NextResponse.json({ error: "Couldn't join the queue. Please try again in a moment." }, { status: 500 });
+  }
 }
 
 export async function GET(req: Request, { params }: { params: Promise<{ eventId: string }> }) {
   const g = await guard(params);
   if ("error" in g) return g.error;
   if (!rateLimit(`queue-poll:${g.user.id}`, 60, 60_000)) return NextResponse.json({ error: "Slow down." }, { status: 429 });
-  await openDueSales(g.eventId);
-  return NextResponse.json(await queueStatus(g.eventId, g.user.id));
+  try {
+    await openDueSales(g.eventId);
+    return NextResponse.json(await queueStatus(g.eventId, g.user.id));
+  } catch (err) {
+    console.error("queue status failed", err);
+    return NextResponse.json({ error: "Couldn't check your place." }, { status: 500 });
+  }
 }

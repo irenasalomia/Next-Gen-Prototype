@@ -6,6 +6,7 @@ import { rushStats, startRush } from "@/lib/rush";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const body = z.object({
   eventId: z.string().uuid(),

@@ -334,7 +334,6 @@ LANGUAGE plpgsql AS $$
 DECLARE
   v_id uuid := gen_random_uuid();
   v_old uuid;
-  v_g integer;
 BEGIN
   IF p_fans NOT BETWEEN 10 AND 50000 OR p_tickets NOT BETWEEN 10 AND 50000 OR p_fail_pct NOT BETWEEN 0 AND 90 OR p_bots NOT BETWEEN 0 AND 500000 THEN
     RAISE EXCEPTION 'BAD_REQUEST';
@@ -357,9 +356,10 @@ BEGIN
     INSERT INTO ticket_types (event_id, name, price_cents, capacity, max_per_order) VALUES (v_id, 'General', 10000, p_tickets, 4);
   END IF;
 
-  FOR v_g IN 1 .. 3 LOOP   -- every fan tries to join three times
-    PERFORM join_queue(v_id, 'sim:' || g) FROM generate_series(1, p_fans) g;
-  END LOOP;
+  -- Every fan is in the waiting room before the sale opens (one place per account, so their
+  -- two refreshes each are counted as ignored below). One bulk insert keeps this quick.
+  INSERT INTO queue_state (event_id) VALUES (v_id) ON CONFLICT DO NOTHING;
+  INSERT INTO queue_entries (event_id, subject) SELECT v_id, 'sim:' || g FROM generate_series(1, p_fans) g;
   PERFORM open_queue(v_id);
   UPDATE events SET status = 'on_sale', onsale_at = now() WHERE id = v_id;
 
